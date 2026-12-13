@@ -9,7 +9,7 @@ import { baiduPlugin, googleSiteName } from './src/plugin/analytics.js';
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'The LabVIEW Journey',
-  tagline: 'LabVIEW, 编程, 经验, 教程, 开源, 免费, 电子书, 下载, PDF, 示例, Tutorial',
+  tagline: 'LabVIEW 编程经验：开源免费的在线教程，含示例代码',
   url: 'https://lv.qizhen.xyz',
   baseUrl: '/',
   // trailingSlash: false, not true: this book's docs use bare relative
@@ -96,8 +96,8 @@ const config = {
       },
       zoomSelector: '.markdown img',
       metadata: [
-        { name: 'keywords', content: 'LabVIEW, 编程, 经验, 教程, 开源, 免费, 电子书, 下载, PDF, 示例, Tutorial' },
-        { name: 'description', content: '《我和LabVIEW:一个NI工程师的十年编程经验》，是一本广受好评的畅销书。介绍了各种控件，节点，结构的使用方法和编程模式，调试优化等高级功能。' },
+        { name: 'keywords', content: 'LabVIEW, 编程, 经验, 教程, 开源, 免费, 电子书, 示例, Tutorial' },
+        { name: 'description', content: '《我和LabVIEW:一个NI工程师的十年编程经验》开源版，免费在线阅读。介绍各种控件、节点、结构的使用方法，以及编程模式、面向对象、调试与性能优化等内容。' },
         { name: 'author', content: 'Qizhen Ruan 阮奇桢' },
       ],
     }

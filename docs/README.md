@@ -6,7 +6,7 @@ description: 《我和 LabVIEW：一个 NI 工程师的十年编程经验》开�
 
 ## 关于本书
 
-《我和 LabVIEW - 一个 NI 工程师的十年编程经验》，由[北京航空航天大学出版社出版发行](http://service.buaapress.com.cn/mzs/book/detail/id/2624)，ISBN：9787512408487。这本书是笔者在学习和使用 LabVIEW 编程过程中的经验总结。书中以通俗易懂的方式介绍了 LabVIEW 最常用的功能以及在 LabVIEW 学习过程中经常遇到的问题。
+《我和 LabVIEW - 一个 NI 工程师的十年编程经验》，由[北京航空航天大学出版社出版发行](https://service.buaapress.com.cn/mzs/book/detail/id/2624)，ISBN：9787512408487。这本书是笔者在学习和使用 LabVIEW 编程过程中的经验总结。书中以通俗易懂的方式介绍了 LabVIEW 最常用的功能以及在 LabVIEW 学习过程中经常遇到的问题。
 
 ![images_2/cover.png](images_2/cover.png "原书封面")
 
@@ -14,7 +14,7 @@ description: 《我和 LabVIEW：一个 NI 工程师的十年编程经验》开�
 
 由于个人经验和视角的局限，本书可能存在疏漏或不足。本书发行之后，收到了不少热心读者的反馈，帮助指正了书中错误，使得笔者可以提升书籍质量。在此谨向读者们表示诚挚的感谢！如果您发现任何错误或有任何建议，欢迎在留言区留言或在[知乎](https://www.zhihu.com/question/335418423)、[豆瓣](https://book.douban.com/subject/4037097/)相关的条目下留言。笔者对您的帮助将深表感谢，并尽快进行改进。
 
-为提高阅读体验，可以使用本书阅读页面：https://lv.qizhen.xyz/ 或 https://labview.qizhen.xyz/ 。两个页面部署在不同的站点上，如果其中一个访问不稳定，可以换另一个试试。手机屏阅读的时候，查看全书目录需要点击页面左上角的“菜单”按钮（3 条横线）。本书所有的文字和图片都保存在 GitHub [docs 文件夹](https://github.com/ruanqizhen/labview_book/tree/main/docs) 下。相关的示例代码保存在 [code 文件夹](https://github.com/ruanqizhen/labview_book/tree/main/code) 下，书中提到的示例基本都可以在此文件夹下找到，唯有少数示例因为过于简单或版权问题没有提供出来。
+为提高阅读体验，可以使用本书阅读页面：https://lv.qizhen.xyz/（英文版在 https://lv.qizhen.xyz/en/ ）。手机屏阅读的时候，查看全书目录需要点击页面左上角的“菜单”按钮（3 条横线）。本书所有的文字和图片都保存在 GitHub [docs 文件夹](https://github.com/ruanqizhen/labview_book/tree/main/docs) 下。相关的示例代码保存在 [code 文件夹](https://github.com/ruanqizhen/labview_book/tree/main/code) 下，书中提到的示例基本都可以在此文件夹下找到，唯有少数示例因为过于简单或版权问题没有提供出来。
 
 
 ## 内容选取
@@ -30,7 +30,7 @@ description: 《我和 LabVIEW：一个 NI 工程师的十年编程经验》开�
 
 为了帮助读者更好地学习，本书组织内容时先从简单的开始，再逐渐递进到更复杂的内容。但书中前面的章节偶尔也会提及后面章节才会详细讲解的技术，如果读者在阅读过程中遇到难以理解的内容，可以先跳过，等到读过后面的章节后再回来学习。另外，读者可以在本书的阅读页面右上角的搜索框中搜索特定的知识点。
 
-本书的创作过程很长，书中的范例和截图最初使用的是 LabVIEW 8.6 中文专业版，之后在维护的过程中又使用了不同版本的 LabVIEW，包括英文版和在不同操作系统下的版本。这导致本书的截图中 LabVIEW 的界面风格存在一定差异，希望读者能够谅解。由于篇幅的限制，本书一般只包含一些关键设置和程序关键部分的截图。对于未收录的程序框图，读者可以自行尝试编写，也可以直接打开本书的示例程序来帮助学习。本书使用的所有示例程序，包括书中插图中出现的 VI，都保存在本书所在的 [GitHub 项目](https://github.com/ruanqizhen/labview_book/tree/main/code) 中。
+本书的创作过程很长，书中的范例和截图最初使用的是 LabVIEW 8.6 中文专业版，之后在维护的过程中又使用了不同版本的 LabVIEW，包括英文版和在不同操作系统下的版本。这导致本书的截图中 LabVIEW 的界面风格存在一定差异，希望读者能够谅解。由于篇幅的限制，本书一般只包含一些关键设置和程序关键部分的截图。对于未收录的程序框图，读者可以自行尝试编写，也可以直接打开本书的示例程序来帮助学习。本书使用的所有示例程序，包括书中插图中出现的 VI，都保存在本书所在的 [GitHub 项目](https://github.com/ruanqizhen/labview_book/tree/main/code) 中。示例 VI 以较新版本的 LabVIEW 保存，低版本 LabVIEW 可能打不开：遇到这种情况，可以先用新版本 LabVIEW 打开后以“保存为以前版本（Save for Previous Version）”回存，或直接升级 LabVIEW。
 
 编程是一项实践性非常强的技能，再好的书籍都只能作为参考，一定要亲自动手编写代码才能真正掌握书中的知识。
 
