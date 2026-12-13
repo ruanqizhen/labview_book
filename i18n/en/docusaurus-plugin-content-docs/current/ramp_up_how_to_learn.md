@@ -6,7 +6,7 @@ The proverb, "Give a man a fish and you feed him for a day; teach a man to fish 
 
 ### Systematic Learning
 
-Systematic learning is the traditional structured approach common in academic settings, where you follow a curriculum designed by others. The effectiveness of this method depends on your own engagement, as well as the quality of the instructor and the materials. For LabVIEW, this often means taking formal training courses, such as those offered by NI. In these courses, a beginner can typically learn to write basic programs in just a week. Many universities also offer LabVIEW courses. If you are self-studying, a structured tutorial book or video series is a great alternative. Look for materials that focus on core concepts and programming principles, rather than books that simply list functions and VIs (which are better suited as reference manuals).
+Systematic learning is the traditional structured approach common in academic settings, where you follow a curriculum designed by others. The effectiveness of this method depends on your own engagement, as well as the quality of the instructor and the materials. For LabVIEW, this often means taking formal training courses, such as those offered by NI. In these courses, a beginner can typically learn to write basic programs in just a week. Many universities also offer LabVIEW courses (note that the free Community Edition license does not cover teaching or research at degree-granting institutions, so a course needs the school's own license; Community is fine for your personal self-study). If you are self-studying, a structured tutorial book or video series is a great alternative. Look for materials that focus on core concepts and programming principles, rather than books that simply list functions and VIs (which are better suited as reference manuals).
 
 ### Exploratory Learning
 
@@ -48,7 +48,7 @@ As a quick exercise, try to find the **While Loop** structure in the Functions P
 
 For simple functions or menu items, you can often guess their purpose and verify it with a quick trial. For complex functions, however, guesswork is inefficient. You should make a habit of consulting LabVIEW's built-in help resources.
 
-The LabVIEW Help is an essential yet underutilized tool. While older versions were English-only (presenting a barrier for non-native speakers), today NI provides fully localized documentation in several languages, making the platform highly accessible.
+The LabVIEW Help is an essential yet underutilized tool. While older versions were English-only (presenting a barrier for non-native speakers), NI now provides localized documentation in several languages. How much is localized depends on the version and bitness you installed: the Simplified Chinese UI, for example, was 32-bit only for a long time and became available in 64-bit only with 2026 Q1, so check what your installed edition actually includes rather than assuming every language is present in every build.
 
 The fastest way to get help is the **Context Help** window. This floating window dynamically displays description and wiring information for whatever object your mouse is hovering over. To open it, click the yellow question mark icon (![Context Help Icon](../../../../docs/images/image22.png)) on the toolbar of either the front panel or the block diagram, select **Help -> Show Context Help** from the menu, or press **Ctrl+H**:
 
@@ -87,7 +87,7 @@ The Example Finder allows you to browse examples by category. For example, to le
 
 If you are online, checking the **Include ni.com examples** box in the bottom-left corner of the finder lets you search the extensive library of examples hosted on NI's website.
 
-Many of these online examples are contributed by the community. You can search or share your own VIs on the [NI Forums](https://forums.ni.com/):
+Many of these online examples are contributed by users through the NI Community, including its Code Exchange area for shared VIs. You can search the [NI Community](https://forums.ni.com/) or share your own VIs there:
 
 ![NI Developer Community](../../../../docs/images/image27.png)
 
@@ -100,9 +100,9 @@ If you encounter a programming hurdle that documentation or examples cannot reso
 Here are the best online platforms for seeking help:
 
 - **Search Engines:** Searching for specific LabVIEW error codes or warning messages on Google or other search engines will often lead to forum threads detailing the exact solution.
-- **[NI Forums](https://forums.ni.com/):** The official NI community forum is very active and frequented by NI support engineers and product developers. While there are regional sub-forums, posting in the English section typically yields the fastest and most detailed replies.
+- **[NI Community](https://forums.ni.com/):** The official NI Community forums are very active and frequented by NI support engineers and product developers. While there are regional sub-forums, posting in the English section typically yields the fastest and most detailed replies.
 - **[LAVA (LabVIEW Advanced Virtual Instrument Association)](https://lavag.org/):** LAVA is the largest independent LabVIEW community. It is an outstanding resource for advanced technical discussions and architectural support.
-- **Large Language Models (LLMs):** AI assistants are now a staple for developers. Because LabVIEW is a visual programming language, LLMs cannot generate block diagrams or connect wires for you. However, they are excellent for explaining concepts, troubleshooting error codes, or mapping LabVIEW paradigms to text-based ones (e.g., asking: *'How does a LabVIEW shift register compare to a static variable in C++?'*).
+- **AI Assistants:** AI help is now a staple for developers. Inside LabVIEW itself, Nigel AI (in LabVIEW 2026 Q3) can generate VIs from prompts, within a limited scope. General-purpose large language models (LLMs) still cannot hand you a wired block diagram, but they are good for explaining concepts, troubleshooting error codes, or mapping LabVIEW paradigms to text-based ones (e.g., asking: *'How does a LabVIEW shift register compare to a static variable in C++?'*). One caution from experience: LLMs hallucinate LabVIEW details readily, inventing palette paths and function names that do not exist. Treat their answers as a starting point, and verify every function name and palette location against the Context Help or Detailed Help before you go hunting for it.
 
 
 ## Sharing LabVIEW Code

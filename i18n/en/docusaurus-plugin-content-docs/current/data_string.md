@@ -2,15 +2,15 @@
 
 ## String Data Type
 
-In LabVIEW, strings are stored in memory as arrays of 8-bit unsigned integers (U8), which is similar to how strings are represented in C. However, they differ in how they define the string's end. A C string is null-terminated (ending with a `\0` character), whereas a LabVIEW string is length-prefixed, meaning it explicitly stores the character count and does not require a special terminator.
+In LabVIEW, strings are stored in memory as arrays of 8-bit unsigned integers (U8), which is similar to how strings are represented in C. However, they differ in how they define the string's end. A C string is null-terminated (ending with a `\0` character), whereas a LabVIEW string is a length-prefixed byte sequence: it explicitly stores the byte count and does not require a special terminator. Note that it counts bytes, not characters—when text is encoded in a multi-byte encoding such as UTF-8, one character can occupy several bytes, so the string length is larger than the character count.
 
-Because strings are stored in memory similarly to U8 arrays, converting between them is simple and efficient. When a U8 array is converted to a string, each element is interpreted as the ASCII code of a character. Similarly, displaying a string in hexadecimal mode exposes these ASCII codes directly. LabVIEW provides built-in functions for these conversions: **String To Byte Array** ![String to Byte Array Conversion](../../../../docs/images/image116.png) and **Byte Array To String**. Because these dedicated functions exist, you do not need to use Type Cast. The two methods shown below produce the exact same outcome in memory:
+Because strings are stored in memory similarly to U8 arrays, converting between them is simple and efficient. When a U8 array is converted to a string, each element becomes one byte of the string (for plain ASCII text, that byte is the character's ASCII code). Similarly, displaying a string in hexadecimal mode exposes these byte values directly. LabVIEW provides built-in functions for these conversions: **String To Byte Array** ![String to Byte Array Conversion](../../../../docs/images/image116.png) and **Byte Array To String**. Because these dedicated functions exist, you do not need to use Type Cast. The two methods shown below produce the exact same outcome in memory:
 
 ![string and U8 array](../../../../docs/images/image135.png)
 
 :::caution
 
-As of the current version, LabVIEW does not officially support Unicode on Windows. For details on this limitation, see [LabVIEW's Unicode Limitations](appendix_problem). If you use non-ASCII characters (e.g., Chinese or accented European characters), switching operating systems (such as from a Chinese locale to a French locale, or from Windows to Linux) can cause strings to display as garbled text (mojibake).
+Unicode support in LabVIEW is still partial. LabVIEW 2026 Q3 added UTF-8 support for control data and captions, among other things, along with a migration tool for existing VIs; but labels, enums, paths, menus, and the error cluster are still not covered. In older versions, non-ASCII text (e.g., Chinese or accented European characters) is interpreted through the operating system's locale encoding, so switching locales or operating systems (such as from a Chinese locale to a French locale, or from Windows to Linux) can cause strings to display as garbled text (mojibake). For details, see [LabVIEW's Unicode Limitations](appendix_problem).
 
 :::
 
@@ -149,7 +149,7 @@ The regex used to match the VI filename is `[^\\]+\.[Vv][Ii]$`, which translates
 
 ### Regular Expression Metacharacters
 
-The table below lists the commonly used characters and usage in regular expressions:
+The two functions do not speak the same dialect. **Match Pattern** understands only a small subset—character classes like `[0-9]`, `.`, `*`, `+`, `?`, `^`, `$`, and backslash escaping—which is why the examples above use `[0-9]` rather than `\d`. The fuller syntax in the table below (`{n,m}` repetition, alternation, non-greedy matching, and the `\d`, `\w`, `\s`, `\b` classes) belongs to **Match Regular Expression**; rows that only work there say so, and when in doubt, assume a table entry is Match Regular Expression syntax unless it is part of that small Match Pattern subset.
 
 | Metacharacter | Description |
 | ------------- | ----------- |
@@ -162,31 +162,31 @@ The table below lists the commonly used characters and usage in regular expressi
 | `{n}` | n is a non-negative integer. Matches exactly n times. Only in "Match Regular Expression" function. E.g., `fo{2}` matches "foo" but not "f" or "fo". |
 | `{n,}` | n is a non-negative integer. Matches at least n times. Only in "Match Regular Expression" function. E.g., `fo{2,}` matches "foo" or "fooooooo". `o{1,}` is equivalent to `o+`; `o{0,}` is equivalent to `o*`. |
 | `{n,m}` | m and n are non-negative integers, `n<=m`. Matches at least n and at most m times. Only in "Match Regular Expression" function. E.g., `fo{1,3}` can match "fo" or "foo" or "fooo". `o{0,1}` is equivalent to `o?`. |
-| `?` (following limiters) | When `?` follows limiters (`*`, `+`, `{}`), the match is non-greedy. E.g., for "oooo", `o+?` matches one "o", while `o+` matches all "o". |
+| `?` (following limiters) | Only in "Match Regular Expression" function. When `?` follows limiters (`*`, `+`, `{}`), the match is non-greedy. E.g., for "oooo", `o+?` matches one "o", while `o+` matches all "o". |
 | `.` | Matches any single character except newline. To include newline, use <kbd>(.&#124;\n)</kbd>. |
 | <kbd>x&#124;y</kbd> | Matches either x or y. Only in "Match Regular Expression" function. E.g., <kbd>a&#124;view</kbd> matches "a" or "view"; <kbd>(a&#124;v)iew</kbd> matches "aiew" or "view", equivalent to `[av]iew`. |
 | `[xyz]` | Matches any one character in the brackets. E.g., `[abc]` matches "a" or "b" or "c". |
 | `[^xyz]` | Matches any character not in the brackets. E.g., `[^abc]` matches "f" or "g". |
 | `[a-z]` | Matches any character in the specified range. E.g., `[a-c]` matches "a" or "b" or "c". |
 | `[^a-z]` | Matches any character not in the specified range. E.g., `[^a-e]` matches "f" or "g". |
-| `\b` | Matches a word boundary, e.g., `\blab` matches "lab" in "labview", but not in "collaborate". |
+| `\b` | Only in "Match Regular Expression" function. Matches a word boundary, e.g., `\blab` matches "lab" in "labview", but not in "collaborate". |
 | `\cx` | Matches the ASCII control character specified by x. E.g., `\cJ` matches a newline. |
-| `\d` | Matches a numeric character. Equivalent to `[0-9]`. |
-| `\D` | Matches a non-numeric character. Equivalent to `[^0-9]`. |
+| `\d` | Only in "Match Regular Expression" function. Matches a numeric character. Equivalent to `[0-9]`. |
+| `\D` | Only in "Match Regular Expression" function. Matches a non-numeric character. Equivalent to `[^0-9]`. |
 | `\f` | Matches a form feed. Equivalent to `\x0c` and `\cL`. |
 | `\n` | Matches a newline. Equivalent to `\x0a` and `\cJ`. |
 | `\r` | Matches a carriage return. Equivalent to `\x0d` and `\cM`. |
-| `\s` | Matches any whitespace character, including space, tab, form feed, etc. Equivalent to `[\f\n\r\t]`. |
-| `\S` | Matches any non-whitespace character. Equivalent to `[^\f\n\r\t]`. |
+| `\s` | Only in "Match Regular Expression" function. Matches any whitespace character, including space, tab, form feed, etc. Equivalent to `[\f\n\r\t]`. |
+| `\S` | Only in "Match Regular Expression" function. Matches any non-whitespace character. Equivalent to `[^\f\n\r\t]`. |
 | `\t` | Matches a tab. Equivalent to `\x09` and `\cI`. |
-| `\w` | Matches any word character including underscore. Equivalent to `[A-Za-z0-9_]`. |
-| `\W` | Matches any non-word character. Equivalent to `[^A-Za-z0-9_]`. |
+| `\w` | Only in "Match Regular Expression" function. Matches any word character including underscore. Equivalent to `[A-Za-z0-9_]`. |
+| `\W` | Only in "Match Regular Expression" function. Matches any non-word character. Equivalent to `[^A-Za-z0-9_]`. |
 | `\xn` | n is a hexadecimal value, matches the ASCII character corresponding to n. E.g., `\x41` matches "A". |
-| `\n` (octal) | n is an octal value, matches the ASCII character corresponding to n. E.g., `\101` matches "A". |
+| `\nnn` (octal) | `nnn` is an octal value (up to three octal digits), matches the ASCII character corresponding to that value. E.g., `\101` matches "A". |
 
 ### Match Regular Expression {#match-regular-expression}
 
-Experienced regex users will note that LabVIEW's regex engine does not support lookarounds (such as lookaheads or lookbehinds). For instance, if you want to extract the version numbers from the text `'LabVIEW 2018 and LabVIEW 2020'` without capturing the word `'LabVIEW'`, you cannot use a lookbehind like `(?<=LabVIEW\s)20\d{2}`. Instead, you must use capturing groups.
+Experienced regex users will look in vain for lookarounds (lookaheads and lookbehinds): as far as I have found, LabVIEW's regex engine does not offer them, so check your version's help before counting on one. For instance, to extract the version numbers from the text `'LabVIEW 2018 and LabVIEW 2020'` without capturing the word `'LabVIEW'`, a lookbehind like `(?<=LabVIEW\s)20\d{2}` will not work; use capturing groups instead.
 
 To do this, capture the desired pattern inside parentheses: `LabVIEW\s(20[0-9][0-9])`. The **Match Regular Expression** function outputs these captured subsets as submatches. The example below demonstrates extracting version numbers using capturing groups in a loop:
 
@@ -199,7 +199,7 @@ Another practical application occurs when [interfacing with Python](external_con
 The regex to extract function names is `^def[\s]+([^\(\s]*)`. The `^` asserts the start of a line, and `def` matches the keyword. The parentheses `([^\(\s]*)` capture the function name (matching any character that is not a parenthesis or space). Setting the **multiline?** parameter of **Match Regular Expression** to `True` allows the engine to evaluate the regex across multiple lines of a script.
 
 Readers can explore further with some commonly used regular expressions:
-- To match an email address: `^[a-z0-9_\.-]+@[\da-z\.-]+\.[a-z\.]{2,6}$`.
+- To match an email address (a simplified pattern, not full validation): `^[a-z0-9_\.-]+@[\da-z\.-]+\.[a-z]{2,}$`. Note the top-level domain is `{2,}`, not `{2,6}`—many real TLDs are longer than six characters.
 - To match an unsigned decimal: `([1-9]\d*\.?\d*)|(0\.\d*[1-9])`.
 
 
@@ -207,7 +207,7 @@ Readers can explore further with some commonly used regular expressions:
 
 ### Path Data Type
 
-Paths are a distinct data type in LabVIEW, designed to resolve cross-platform directory formatting issues. In text-based languages, paths are typically represented as strings. However, because different operating systems use different path separators (e.g., Windows uses `\`, Linux and macOS use `/`), string-based paths are not portable.
+Paths are a distinct data type in LabVIEW, designed to resolve cross-platform directory formatting issues. In text-based languages, paths are typically represented as strings. However, because different operating systems use different path separators (e.g., Windows uses `\`, Linux and modern macOS use `/`; only Classic Mac OS, long gone, used `:`), string-based paths are not portable.
 
 LabVIEW's **Path** data type handles this internally. Under the hood, path data stores the path type (relative or absolute) and a string array containing each folder name in the hierarchy (e.g., `['C', 'Projects', 'main.vi']`). When displayed or utilized in OS file system calls, LabVIEW automatically reconstructs the path using the correct OS-specific separator, ensuring cross-platform compatibility.
 
@@ -218,6 +218,8 @@ When building applications, you should always prefer **relative paths** over abs
 For example, if your VI needs to load `data.txt` from its own directory, do not hardcode `C:\Projects\data.txt`. Instead, use a relative path. In LabVIEW, you can retrieve the path of the executing VI using the **Current VI Path** constant. Because this path includes the filename (e.g., `C:\Projects\main.vi`), wire it to the **Strip Path** function to remove the filename and retrieve the parent directory (`C:\Projects`). Then, use the **Build Path** function to append the relative file name (`data.txt`), resulting in the dynamically resolved path `C:\Projects\data.txt`:
 
 ![Using Relative Paths](../../../../docs/images/image112.png "Using Relative Paths")
+
+One warning about the Current VI Path approach: it works while you run the VI in the development environment, but after you build an executable, the VI's path points inside the `.exe` file, so stripping it no longer gives you the folder your data file sits in. For files installed next to a built application, base your relative paths on the **Application Directory** constant (under **Programming -> File I/O -> File Constants**) instead, and test the result both in the development environment and in the built executable, since the base directory differs between the two.
 
 All functions and constants related to path data are found under the **Programming -> File I/O** subpalette in LabVIEW, providing a comprehensive suite of tools for efficient path management.
 

@@ -16,7 +16,7 @@ LabVIEW 编程环境的默认设置，也许对你并不适合。那么可以对
 
 笔者个人喜欢显示面积小的方式，因此，就在选项对话框把这个设置做了修改。此外，我们在 [控件的局部变量和属性](data_and_controls#应用实例---让控件闪烁) 一节介绍过如何调节控件的闪烁频率，也是这个选项对话框上做的修改。选项对话框还有一些设置是用来开启某些高级功能的，后续章节也会介绍到。
 
-LabVIEW 的这些设置都被保存在了配置文件中。 在早期的 LabVIEW 版本中，该文件通常是与 LabVIEW.exe 同文件夹下的 LabVIEW.ini。但在更新的 Windows 操作系统（如 Windows 10/11）中，由于系统权限的限制，用户的个性化配置文件通常位于用户文档目录或 AppData 目录下（例如：`C:\Users\[用户名]\Documents\LabVIEW Data\LabVIEW.ini` 或 `AppData\Local\National Instruments\LabVIEW [版本号]\LabVIEW.ini`）。 当熟悉了配置文件的格式后，也可以直接在配置文件中对这些选项进行修改。本书会在 [文件读写](pattern_file) 一节介绍如何修改这样的配置文件。
+LabVIEW 的这些设置都被保存在了配置文件 LabVIEW.ini 中。这个文件与 LabVIEW.exe 在同一目录下：64 位版通常是 `C:\Program Files\National Instruments\LabVIEW 20xx\LabVIEW.ini`，32 位版则在 `C:\Program Files (x86)\National Instruments\LabVIEW 20xx\LabVIEW.ini`（20xx 为版本号）。因为它位于 Program Files 下，直接修改它需要管理员权限，改之前最好先备份一份。注意不要和用户文档下的 LabVIEW Data 文件夹混淆，那里存的是选板等用户数据，不是 LabVIEW.ini。当熟悉了配置文件的格式后，也可以直接在配置文件中对这些选项进行修改。本书会在 [文件读写](pattern_file) 一节介绍如何修改这样的配置文件。
 
 ## 函数和控件选板的设置
 
@@ -56,7 +56,7 @@ LabVIEW 中的函数和控件毕竟太多了，有时候，需要一个功能，
 
 在搜索界面上输入关键词，然后选中一个搜索结果，拖放到 VI 的程序框图或前面板上即可。如果双击一个搜索结果，会跳转到这个结果所在的选板位置，这样我们就能够知道这个节点放置在哪个选板上，以后可以直接到这个选板下选择该节点。
 
-LabVIEW 中还有一个与选板搜索类似的工具叫做 Quick Drop（快速放置）。Quick Drop 的默认启动快捷键是“Ctrl+Space”。 对于中文用户，这个快捷键经常与系统切换输入法的快捷键冲突，导致无法启动。解决办法之一是修改操作系统的输入法切换快捷键；另一个办法是使用 LabVIEW 的备用快捷键 “Ctrl+Shift+Space”。用户也可以在 LabVIEW 的选项设置中自定义这个快捷键。
+LabVIEW 中还有一个与选板搜索类似的工具叫做 Quick Drop（快速放置）。Quick Drop 的默认启动快捷键只有“Ctrl+Space”一个。对于中文用户，这个快捷键经常与系统切换输入法的快捷键冲突，导致无法启动。解决办法之一是修改操作系统的输入法切换快捷键；另一个办法是在 LabVIEW 的选项设置中把 Quick Drop 的快捷键改成别的组合（例如 Ctrl+Shift+Space，这不是默认快捷键，需要自己设置）。
 
 Quick Drop 也可以用来搜索函数或控件：
 
