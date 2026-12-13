@@ -15,7 +15,7 @@ If you don't design for extensibility upfront, maintaining and expanding the sof
 - **Flexibility:** The ease of adding new features.
 - **Stability:** The ability to add those features without modifying or breaking existing, working code.
 
-We previously covered the three pillars of OOP: **Encapsulation**, **Inheritance**, and **Polymorphism**. These are the tools we use to model classes. In this chapter, we will look at how classes relate to one another (dependencies, composition, aggregation) and explore the **SOLID Principles**—five foundational guidelines for object-oriented design proposed by Robert C. Martin (Uncle Bob):
+We previously covered the three pillars of OOP: **Encapsulation**, **Inheritance**, and **Polymorphism**. These are the tools we use to model classes. In this chapter, we will look at how classes relate to one another (dependencies, composition, aggregation) and explore the **SOLID Principles**—five foundational guidelines for object-oriented design proposed by Robert C. Martin (Uncle Bob) around 2000; Michael Feathers later coined the SOLID acronym from their initials, around 2004:
 
 - **S:** Single Responsibility Principle (SRP)
 - **O:** Open/Closed Principle (OCP)
@@ -168,7 +168,6 @@ For example, in a school management system:
 
 This is a bidirectional, many-to-many association.
 
-*(Note: Detailed G block diagrams demonstrating Association will be added in future revisions.)*
 
 In G, to establish this bidirectional association, the `Teacher` class stores an array of `Student` objects (or references) inside its private data cluster, and the `Student` class stores an array of `Teacher` references. Helper methods like `add_student.vi` manage the array insertions to keep the relationship in sync.
 
@@ -181,16 +180,8 @@ Composition is a powerful alternative to inheritance (often described as "favori
 
 For example, a `Dog` is composed of a `Head`, a `Body`, and `Legs`. A dog does not inherit from a leg; rather, it *has* legs.
 - **Component Classes:** We define separate classes for `Head`, `Body`, `Leg`, and `Joint`.
-
-  *(Note: Detailed G code diagrams of body components will be added in future revisions.)*
-
-- **Dog Class:** The private data cluster (`Dog.ctl`) of the `Dog` class contains four `Leg` objects and one `Head` object:
-
-  *(Note: Dog data cluster configuration will be added in future revisions.)*
-
-- **Execution:** To make the dog walk, the `Dog:walk.vi` method loops through the leg instances and calls `Leg:move.vi`:
-
-  *(Note: Walk method block diagram will be added in future revisions.)*
+- **Dog Class:** The private data cluster (`Dog.ctl`) of the `Dog` class contains four `Leg` objects and one `Head` object.
+- **Execution:** To make the dog walk, the `Dog:walk.vi` method loops through the leg instances and calls `Leg:move.vi`.
 
 In LabVIEW, implementing **Composition** is straightforward: you open the private data cluster of the parent class (e.g., `Car.ctl`) and drop the component class constant (e.g., `Engine.lvclass`) directly into it. When a `Car` object flows along a wire or is cleared from memory, the nested `Engine` instance is created and destroyed in lockstep.
 
@@ -203,13 +194,7 @@ The key difference between composition and aggregation is **lifecycle ownership*
 - **Composition (Strong):** If the dog dies, its tail is destroyed with it. The tail has no meaning outside the dog.
 - **Aggregation (Weak):** A `Classroom` contains multiple `Student` objects. If the classroom is closed, the students continue to exist. The students can be moved to a different classroom.
 
-In LabVIEW, implementing **Aggregation** requires care. Because G is a dataflow language that passes objects by value, dropping a `Student` object array directly into `Classroom.ctl` would copy the student data. If a student's grade is updated elsewhere, the copy inside the classroom would become stale. Furthermore, destroying the classroom wire would destroy the student data.
-
-To implement Aggregation in G:
-1. Do **not** place concrete child objects directly inside the parent's data cluster.
-2. Instead, store an array of **Data Value References (DVRs)** pointing to the child objects, or store an array of **Unique ID Strings** pointing to a global object manager that manages the lifecycles of the child instances.
-
-This allows the classroom to refer to the students without owning their memory space, permitting the student objects to live independently.
+In LabVIEW, placing a `Student` object array by value directly into `Classroom.ctl` is perfectly legal; just be aware that this is copy semantics. The classroom holds a copy of each student object, so a grade updated elsewhere will not show up in the classroom's copy, and changes made through the classroom will not propagate back out. If the classroom and the rest of the program must share the very same student objects (change it in one place, see it everywhere), store instead an array of **Data Value References (DVRs)** pointing to the child objects, or an array of **Unique ID Strings** pointing to a global object manager that manages the lifecycles of the child instances. That way the classroom refers to the students without owning their memory space, and the student objects can live independently.
 
 
 ## Open/Closed Principle
@@ -223,11 +208,8 @@ OCP is the ultimate goal of object-oriented design. The other SOLID principles (
 Let's look at report formatting again:
 Suppose we have a `StudentReport` class that formats and prints student grades.
 
-*(Note: Original source code representation will be added in future revisions.)*
-
 Now, we receive a requirement to print reports in a custom dictionary format. If we directly modify `StudentReport.vi` to add a Case Structure for the new format:
 
-*(Note: Direct modification code will be added in future revisions.)*
 
 This approach violates OCP. Every time a customer requests a new report format, we must modify the `StudentReport` class, risking bugs in existing formats.
 
@@ -237,14 +219,11 @@ To satisfy OCP, we introduce an abstract `ReportGenerator` interface. Each forma
 - `HTMLGenerator` class implements `ReportGenerator`.
 - `DictGenerator` class implements `ReportGenerator`.
 
-*(Note: Abstract interface definition will be added in future revisions.)*
 
 Our report engine class now accepts a `ReportGenerator` interface wire:
 
-*(Note: Decoupled generator implementation will be added in future revisions.)*
 
 When the user wants to switch formats, they simply wire a different generator subclass to the engine:
 
-*(Note: Client configuration code will be added in future revisions.)*
 
 Adding a new XML format is now simple: we create a new `XMLGenerator` class and implement the interface. The existing classes remain completely untouched, satisfying the Open/Closed Principle.

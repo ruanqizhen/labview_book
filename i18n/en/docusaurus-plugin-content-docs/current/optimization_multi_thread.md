@@ -34,9 +34,9 @@ With multithreading support, each execution system maps to a separate set of OS 
 
 Under **VI Properties -> Execution**, you can also configure the VI's execution priority: **Background**, **Normal**, **Above Normal**, **High**, and **Time Critical**. In addition, there is a special **Subroutine** priority, which behaves differently from standard priority levels.
 
-By default, on a single-core machine, LabVIEW creates a pool of up to 4 threads for each combination of execution system and priority level. Multi-core systems scale this limit proportionally. Since a typical application only uses a few execution systems and priority levels, the actual thread count is much lower than the theoretical maximum.
+Each execution system and priority level has its own thread pool, and pool sizes grow with the number of CPU cores; the exact counts are decided internally by LabVIEW and vary between versions, so there is no fixed number worth memorizing. Since a typical application only uses a few execution systems and priority levels, the actual thread count is much lower than the theoretical maximum.
 
-Managing and switching between too many threads introduces context-switching overhead. If thread counts are excessive, this overhead can degrade performance. By default, VIs use the **Standard** execution system at **Normal** priority. For simple applications, LabVIEW creates one UI thread and a small pool of worker threads (e.g., 4 threads on a single-core or quad-core, scaling up on systems with more cores) for the Standard system.
+Managing and switching between too many threads introduces context-switching overhead. If thread counts are excessive, this overhead can degrade performance. By default, VIs use the **Standard** execution system at **Normal** priority, and LabVIEW maintains one UI thread plus a Standard-system thread pool sized to the machine, which causes no noticeable efficiency loss.
 
 
 ### The User Interface Execution System
@@ -59,7 +59,7 @@ If you are integrating third-party DLLs or legacy code that is not thread-safe, 
 
 The default setting for most VIs is **Same as Caller**, which means the subVI inherits the execution system of the VI that called it. If a top-level VI is set to **Same as Caller**, it defaults to the **Standard** execution system.
 
-The **Instrument I/O** execution system is designed for communication with instruments. Its threads are configured to prevent priority inversion and ensure that I/O operations are handled promptly.
+The **Instrument I/O** execution system is designed for communication with instruments. Note that execution systems themselves carry no priority: Instrument I/O is simply a separate thread pool, and its threads are not favored over other systems' threads. How promptly a VI gets CPU time is determined by its priority setting, not by which execution system it runs in.
 
 The **Data Acquisition (DAQ)** execution system is optimized for DAQ operations, providing threads with larger stack allocations.
 
@@ -75,11 +75,11 @@ VI priority settings encompass six levels: Background, Normal, Above Normal, Hig
 ![VI property's 'Execution' settings page](../../../../docs/images_2/z358.png)
 
 The **Subroutine** priority is a special setting that changes the compiler behavior and execution rules of the VI:
-- The subVI's Front Panel and Block Diagram are optimized away at runtime (they cannot be displayed, and user interactions are not supported).
-- All debugging overhead (execution highlighting, breakpoints, single-stepping) is disabled.
-- It executes in-thread (directly on the calling VI's thread), eliminating thread-context switching overhead.
+- The subVI's front panel is not updated at runtime (the panel itself is not removed, but control values do not refresh), so it cannot serve as a user interface.
+- It cannot be debugged: no execution highlighting, breakpoints, or single-stepping.
+- It executes in-thread, directly on the calling VI's thread, monopolizing that thread while it runs and eliminating thread-context switching overhead. This monopolizes only its own thread; the program does not become single-threaded, and code on other threads keeps running in parallel.
 
-These optimizations ensure that subVIs set to **Subroutine** execute with minimal overhead. Math routines, array processing, or utility VIs that complete quickly are ideal candidates for Subroutine priority.
+These properties minimize call overhead for subVIs set to **Subroutine**. The restrictions matter too: a Subroutine VI must not contain waits or blocking file/instrument I/O (the monopolized thread would stall), should not use event structures, property nodes, or other features that depend on the UI thread, and its front panel values will not update. Math routines, array processing, or utility VIs that complete quickly are ideal candidates.
 
 Considerations when setting VI priorities include:
 - Increasing priority does not speed up the CPU; it only changes thread scheduling priority. The total clock cycles required for the calculation remain unchanged.
@@ -244,4 +244,4 @@ An **Event Messenger** is a specialized channel that automatically fires a **Use
 
 #### Advantages and Disadvantages of Channel Wires
 
-Channel Wires offer a clean, visual alternative to queues, eliminating the boiler-plate code of creating, passing, and destroying refnums. However, they also introduce challenges: because they look like standard wires but violate dataflow rules (flowing asynchronously in/out of structures), they can confuse developers who are not familiar with them. Understanding dataflow is the key to mastering LabVIEW, and Channel Wires require a shift in how you trace code execution.
+Channel Wires offer a clean, visual alternative to queues, eliminating the boiler-plate code of creating, passing, and destroying refnums. However, they also introduce challenges: because they look like standard wires but violate dataflow rules (flowing asynchronously in/out of structures), they can confuse developers who are not familiar with them. Debugging is also harder: you can place a probe on a channel wire to see the data flowing through it, but there is no ready-made status function to inspect how much data is buffered inside or whether it has overflowed, as there is for queues. Understanding dataflow is the key to mastering LabVIEW, and Channel Wires require a shift in how you trace code execution.

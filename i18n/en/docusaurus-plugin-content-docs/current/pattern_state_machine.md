@@ -78,7 +78,7 @@ For simple precedence rules, this could be handled using shift registers. Howeve
 
 ![Bullet Magazine](../../../../docs/images_2/z153.png "Bullet Magazine")
 
-Although LabVIEW does not have a native Stack data type, its Queue implementation is highly flexible. The standard Queue functions allow you to insert elements at either the front or the back of the queue (enqueue/dequeue). By always inserting and retrieving elements from the same side (using **Enqueue Element at Opposite End** and **Dequeue Element**), we can use a LabVIEW queue as a stack.
+Although LabVIEW does not have a native Stack data type, a stack is easy to build. One way uses a queue: **Enqueue Element at Opposite End** inserts an element at the front of the queue, so pushing with that function and popping with the ordinary **Dequeue Element** (which also takes from the front) gives last-in, first-out behavior. Note that there is no "Dequeue Element at Opposite End" function — do not go looking for it. An even more straightforward approach is an array in a shift register: push by appending to the end of the array, pop by taking and deleting the last element.
 
 We will use two stacks: a data stack for operands/results, and an operator stack for operators. The input string itself will be stored in a character queue for sequential reading.
 

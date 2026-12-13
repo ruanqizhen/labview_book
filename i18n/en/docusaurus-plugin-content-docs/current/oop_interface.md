@@ -39,6 +39,8 @@ When you create a class, you configure which parent class it inherits from and w
 ![images_2/image59.png](../../../../docs/images_2/image59.png "Selecting interfaces for the newly created class to implement")
 
 
+Interfaces were introduced in LabVIEW 2020.
+
 ## Properties
 
 LabVIEW interfaces cannot contain private data. Because class data in LabVIEW is strictly encapsulated and accessible only via member VIs, interfaces (which define only API signatures) do not define data fields at all.
@@ -54,7 +56,7 @@ A **Static Dispatch** VI in an interface cannot be overridden by implementing cl
 
 ![images_2/image60.png](../../../../docs/images_2/image60.png "Invoking an interface's VI with a subclass instance")
 
-This allows you to add default helper methods directly inside the interface. However, because interfaces cannot store data, these static VIs cannot read or write object fields. They are limited to stateless operations, restricting their utility for code reuse compared to helper VIs in classes.
+This allows you to add default helper methods directly inside the interface. However, because interfaces cannot store data, these static VIs cannot read or write object fields directly. They can still operate on object data indirectly by calling the interface's dynamic dispatch VIs, which dispatch at runtime to the implementing class's overrides, where the class data is accessible. Apart from that, they are limited to stateless operations, restricting their utility for code reuse compared to helper VIs in classes.
 
 If a class implements two interfaces that happen to contain static VIs with the same name, there is no conflict. Since static VIs are resolved at compile-time and cannot be overridden, the call path remains unambiguous.
 
@@ -158,13 +160,13 @@ In our second design, we replaced the `Furniture` class with the `IFurniture` in
 
 ![Instance Generated from Interface](../../../../docs/images_2/image69.png "Instance Generated from Interface")
 
-To prevent developers from accidentally executing an un-implemented interface method, you should write safety checks inside the interface's default member VIs. Since dynamic dispatch interface methods are designed to be overridden, the code inside the interface's own VI will only run if a developer directly instantiates the interface and calls the method.
+Note that marking an interface's dynamic dispatch VI as **Must be overridden by descendant classes** constrains only the implementing classes: a class that implements the interface must override the method, or the class is broken. It does not prevent anyone from dropping an interface constant on a block diagram, instantiating the interface, and calling its methods — the wire does not break, the VI runs, and the interface's own VI is what executes. So LabVIEW provides no compile-time guarantee of interface abstraction; the only safeguard is a runtime error. To catch such accidental execution, write safety checks inside the interface's default member VIs.
 
 By default, rather than leaving the interface VI's diagram empty, you should place an error-generation node inside it to notify the caller:
 
 ![Error if an Interface's VI is Called](../../../../docs/images_2/image70.png "Returns an Error if an Interface's VI is Invoked")
 
-The lack of true "abstract classes" or "abstract interfaces" in LabVIEW stems from its G dataflow architecture: **data types and data values are inseparable in G**.
+LabVIEW likewise has no true abstract classes: what is often called an "abstract class" is just a regular base class whose dynamic dispatch VIs are set to **Must be overridden by descendant classes**, a convention that still does not prevent direct instantiation of the base class. The lack of true "abstract classes" or "abstract interfaces" in LabVIEW stems from its G dataflow architecture: **data types and data values are inseparable in G**.
 
 Unlike text-based languages that use type keywords (like `int` or `class`), LabVIEW has no text-only type names. A data type is always represented by a physical value constant on the block diagram. For example, to cast a double to a 64-bit integer, we must wire a `0` constant of type `I64` to the type terminal:
 

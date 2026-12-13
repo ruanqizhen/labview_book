@@ -12,7 +12,7 @@ Of course, complex logic cannot be built using only five nodes. The solution is 
 
 Unlike text-based languages, where code is typically only modularized into helper functions for reuse, LabVIEW developers modularize code *primarily to manage visual complexity* (reuse being the other major reason). Even if a block of code will only be called in one place, wrapping it into a SubVI is highly recommended if it improves Block Diagram readability. Keeping VIs visually compact makes the project far easier to maintain. However, this hierarchical approach does introduce some concerns:
 
-- **Performance Overhead**: A common concern is that deep SubVI call stacks introduce function-call overhead. While calling a SubVI does consume some CPU cycles (for thread switching and memory allocation), this overhead is negligible (typically sub-microsecond) in most applications. If your code operates in a highly execution-critical loop (such as real-time control loops), you can make the SubVI **reentrant** or configure it to **inline** the SubVI into the calling VI (via **VI Properties >> Execution >> Inline subVI**). Inlining completely eliminates the call overhead while preserving the visual modularity of the source code.
+- **Performance Overhead**: A common concern is that deep SubVI call stacks introduce function-call overhead. While calling a SubVI does consume some CPU cycles (for thread switching and memory allocation), this overhead is negligible (typically sub-microsecond) in most applications. If your code operates in a highly execution-critical loop (such as real-time control loops), you can make the SubVI **reentrant** or configure it to **inline** the SubVI into the calling VI (via **VI Properties >> Execution >> Inline subVI**). Inlining completely eliminates the call overhead while preserving the visual modularity of the source code. Inlining has prerequisites: the subVI must use preallocated clone reentrant execution, debugging (**Allow debugging**) and automatic error handling must be disabled, and its front panel controls must be wired to the connector pane and sit at the top level of the front panel; a VI that does not meet these conditions cannot be inlined and will be broken if you force the setting.
 - **Navigation Complexity**: Too many layers can make tracing code flow tedious, as developers must continuously double-click to drill down into sub-VIs. However, in large projects, modular encapsulation is essential. It allows developers to work on a specific component using defined APIs without having to understand the low-level implementation details of the rest of the application.
 
 In practice, developers sometimes prioritize raw speed over layout quality, leading to "spaghetti code". However, sacrificing style for speed is a false economy: poorly organized code takes significantly longer to debug and test. Investing time in proper layout and modularity pays off almost immediately.
@@ -88,9 +88,9 @@ LabVIEW supports three types of custom controls in `.ctl` files:
 - **Type Definition (TypeDef)**: Links the data type of all instances to the `.ctl` template. If you add or remove elements in a TypeDef cluster, or change a data type, all instances update their types automatically.
 - **Strict Type Definition (Strict TypeDef)**: Links not only the data type but also the visual appearance (color, font, size, and Enum/Ring item lists) of the controls. 
 
-For example, if you have a Ring Control with options "Pass" and "Fail" saved as a standard TypeDef, adding a third option "Incomplete" in the `.ctl` file will *not* update the item list of existing instances. If saved as a **Strict TypeDef**, all instances will automatically inherit the updated item list.
+Note the difference between a Ring and an Enum: an Enum's items are part of the data type itself, so changing the items changes the type; a Ring's data type is just an integer (for example U16), and its item strings are only a display property of the control, with each item's value assignable at will. For example, if you have a Ring Control with options "Pass" and "Fail" saved as a standard TypeDef, adding a third option "Incomplete" in the `.ctl` file will *not* update the item list of existing instances. If saved as a **Strict TypeDef**, all instances will automatically inherit the updated item list.
 
-**Best Practice**: Always use **Strict Type Definitions** for Clusters, Enums, and Ring controls that are shared across VIs. This maintains visual and structural consistency throughout your application.
+**Best Practice**: Use a plain **Type Definition** by default for clusters, enums, and other shared types — cluster members and enum items belong to the data type and propagate to all instances automatically. Reserve **Strict Type Definitions** for cases where appearance or Ring item lists must also stay identical everywhere; a Strict TypeDef locks the appearance too, which gets in the way if overused.
 
 
 ## Connector Pane Layout
@@ -111,7 +111,7 @@ If SubVIs mix different layouts (e.g., one uses 4-2-2-4 and another uses 5-3-3-5
 
 ![Varying connector pane patterns across subVIs](../../../../docs/images/image719.png)
 
-The 4-2-2-4 pattern provides 12 terminals. If a VI requires more than 12 inputs and outputs, do not switch to a denser grid. Instead, **refactor the VI**. A VI with more than 8 to 10 terminals is difficult to read and maintain. You should group related parameters into a custom Strict TypeDef Cluster to pass them as a single wire, or break the VI into smaller, more focused SubVIs.
+The 4-2-2-4 pattern provides 12 terminals. If a VI requires more than 12 inputs and outputs, do not switch to a denser grid. Instead, **refactor the VI**. A VI with more than 8 to 10 terminals is difficult to read and maintain. You should group related parameters into a custom TypeDef Cluster to pass them as a single wire, or break the VI into smaller, more focused SubVIs. Do not take the shortcut of passing data between VIs through global variables: they break dataflow, invite race conditions, and make code hard to read and debug; when state genuinely must be shared, use a class, a Data Value Reference (DVR), or a queue, where ownership is explicit.
 
 Additionally, organize the physical layout of controls on your Front Panel to match the relative positions on the connector pane. This visual correspondence makes it intuitive for developers to know which Front Panel control maps to which connector terminal:
 
@@ -170,7 +170,7 @@ To keep the diagram clean, you can hide these bulky constants using one of two m
 
 ## Automated Code Reviews with VI Analyzer
 
-Remembering and enforcing all style and layout guidelines manually can be difficult, especially in large teams. To automate code reviews, you can use the **LabVIEW VI Analyzer Toolkit**.
+Remembering and enforcing all style and layout guidelines manually can be difficult, especially in large teams. To automate code reviews, you can use **VI Analyzer**, which is included with the LabVIEW Professional edition rather than sold as a separate toolkit; since 2024 its test plug-ins live under `[LabVIEW]\LVAddons\` in the VI Analyzer folder (older versions used `[LabVIEW]\project\_VI Analyzer\`).
 
 The VI Analyzer automatically scans your VIs and checks them against a library of style, performance, and documentation rules (such as checking for overlapping controls, unwired error terminals, or missing subdiagram labels). To launch the analysis wizard, select **Tools >> VI Analyzer >> Analyze VIs...**.
 
