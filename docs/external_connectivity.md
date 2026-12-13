@@ -8,9 +8,19 @@ LabVIEW 还可以连接或调用多种其它的外部程序与组件，而且相
 
 ### 安装 Python
 
-LabVIEW 调用 Python 的代码，只能使用 Python 自己的解释器，所以必须要在电脑上安装 Python。需要注意的是，不同年份版本的 LabVIEW 支持的 Python 版本范围不同。 例如，LabVIEW 2021 支持 Python 3.6~3.9，而 LabVIEW 2023 Q3 及更高版本已经增加了对 Python 3.10 和 3.11 的支持。
+LabVIEW 调用 Python 的代码，只能使用 Python 自己的解释器，所以必须要在电脑上安装 Python。需要注意的是，不同年份版本的 LabVIEW 支持的 Python 版本范围不同，而且这个范围一直在变：
 
-务必查阅 NI 官方文档或已安装的 LabVIEW 自述文件，确认当前 LabVIEW 版本所支持的 Python 版本范围。为了避免环境冲突，强烈建议使用专业的工具来管理所需的库和环境。Python 最常用的环境管理工具是 Conda。在开源社区中最流行的包含 Conda 和 Python 的安装包是 [Miniconda](https://docs.conda.io/en/latest/miniconda.html )，和 [Anaconda](https://www.anaconda.com/ )。Miniconda 比较精简，安装包只包含了最核心的库，其它库可等到需要时再安装。它适合入门级的 Python 用户。Anaconda 的安装包比 Miniconda 大了大约十倍，包含了几乎所有常用的库，适合有大硬盘空间的用户使用。
+| LabVIEW 版本 | 支持的 Python 版本 |
+| --- | --- |
+| 2018 | 引入 Python 节点 |
+| 2021 | Python 3.6～3.9（移除了对 Python 2.7 的支持） |
+| 2023 Q1 | 新增 Python 3.10；同时新增 Open Anaconda Python Session、Open Venv Python Session 两个节点 |
+| 2025 Q1 | 新增 Python 3.11、3.12，支持范围为 Python 3.9～3.12 |
+| 2026 Q3 | 新增 Python 3.13、3.14，支持范围为 Python 3.9～3.14 |
+
+注意 Python 3.11、3.12 是 2025 Q1 才加入支持的，更早的 LabVIEW（包括 2023 Q3）并不能调用它们。新建项目时应选当前 LabVIEW 支持范围内、且 Python 官方仍在维护的版本，不要再用已经结束维护的老版本。
+
+务必查阅 NI 官方的 LabVIEW 与 Python 版本兼容表，或已安装的 LabVIEW 自述文件，确认当前 LabVIEW 版本所支持的 Python 版本范围，再据此创建环境。为了避免环境冲突，强烈建议使用专业的工具来管理所需的库和环境。Python 最常用的环境管理工具是 Conda。在开源社区中最流行的包含 Conda 和 Python 的安装包是 [Miniconda](https://docs.conda.io/en/latest/miniconda.html )，和 [Anaconda](https://www.anaconda.com/ )。Miniconda 比较精简，安装包只包含了最核心的库，其它库可等到需要时再安装。它适合入门级的 Python 用户。Anaconda 的安装包比 Miniconda 大了大约十倍，包含了几乎所有常用的库，适合有大硬盘空间的用户使用。
 
 下载安装包时，需要注意它是 64-bit 还是 32-bit 的。这个设置必须与 LabVIEW 相同，也就是 64-bit LabVIEW 只能调用 64-bit Python。软件下载后，直接安装即可。
 
@@ -22,10 +32,10 @@ conda config --set auto_activate_base false
 
 在 Windows 上，需要通过 Conda 安装包创建的开始菜单启动带有 Conda 的 PowerShell，或命令行窗口。比如，在开始菜单里找到“Anaconda Prompt”，然后点击它启动 Conda。
 
-我们需要为 LabVIEW 调用的 Python 程序创建一个新的环境，以避免它与其它 Python 程序有冲突。创建新环境使用 conda create 命令，同时为新的环境起名为 lv，并设置新环境中 Python 的版本为 3.9：
+我们需要为 LabVIEW 调用的 Python 程序创建一个新的环境，以避免它与其它 Python 程序有冲突。创建新环境使用 conda create 命令，同时为新的环境起名为 lv，并设置新环境中 Python 的版本。下面以 Python 3.12 为例（LabVIEW 2025 Q1 及更高版本支持；如果用的是更早的 LabVIEW，请先按上表查兼容范围，再选一个受支持的版本）：
 
 ```sh
-(base) qizhen@deep:~$ conda create --name lv python=3.9
+(base) qizhen@deep:~$ conda create --name lv python=3.12
 ```
 
 使用 conda env list 命令可以列出所有已创建的环境。并且显示出每个环境所在的文件夹路径。我们需要记住这个路径，在配置 LabVIEW 调用 Python 代码时，会用到这一路径。
@@ -55,9 +65,11 @@ lv                       /home/qizhen/anaconda3/envs/lv
 ![images_2/z113.png](images_2/z113.png "调用 Python")
 
 这三个节点分别是：
-* Open Python Session： 用于启动 Python 解释器。它有两个参数，一是“Python version”，表示 Python 解释器的版本。笔者使用的 LabVIEW 2021 只支持 Python 3.6, 3.7, 3.8 和 3.9。笔者在转为 LabVIEW 设置的 Python 环境中，安装在的是 Python 3.9，所以这里只能输入 3.9。另一个参数是“Python path”，表示 Python 解释器的位置。如果电脑上安装了多个 Python 解释器，或多个环境，一定要选择那个为 LabVIEW 准备的那个 Python 解释器的路径。
+* Open Python Session： 用于启动 Python 解释器。它有两个参数，一是“Python version”，表示 Python 解释器的版本，必须落在当前 LabVIEW 支持的范围内（见上表）。上图是笔者早年用 LabVIEW 2021 时的截图，当时只支持 Python 3.6～3.9，所以填的是 3.9；现在新建程序应按自己的 LabVIEW 版本填受支持的版本，例如 3.11 或 3.12。另一个参数是“Python path”，表示 Python 解释器的位置。如果电脑上安装了多个 Python 解释器，或多个环境，一定要选择那个为 LabVIEW 准备的那个 Python 解释器的路径。
 * Python Node： 用于调用一个 Python 代码中的函数。输入“module path”是被调用 Python 程序的文件路径；“function name”是 被调用的 Python 程序的函数名。这个节点下部可拉伸的部分，用于设置传递给 Python 函数的参数，以及读取 Python 函数的返回值。Python Node 的配置方法比调用 DLL 简单，可以使用链接的常量或控件来指定参数的数据类型，当然这些数据类型必须与 Python 程序中的设置保持一致。
 * Close Python Session： 调用结束后，用于关闭 Python 解释器。
+
+自 LabVIEW 2023 Q1 起，打开会话还有两个更省事的节点：Open Anaconda Python Session 和 Open Venv Python Session。它们分别直接按 Anaconda 环境、Python venv 虚拟环境来启动解释器，省去了手工填写解释器路径和版本号的麻烦。用 Conda 管理环境时优先用前者，用 venv 时用后者；普通的 Open Python Session 则适用于直接指定某个解释器安装的场合。
 
 ### 编写一个测试 VI
 
@@ -107,7 +119,7 @@ Python 的变量和输入输出参数可以是动态类型的，也就是说，�
 
 甚至簇也行，但是行为和预期的也许不太一样。
 
-LabVIEW 的簇传递给 Python 时，通常会被转换为 元组（Tuple）。在较新的 LabVIEW 版本中，如果簇中的元素有名称，它通常会被转换为 命名元组（NamedTuple）。这意味着在 Python 代码中，你既可以通过下标（如 x[0]）访问元素，也可以通过簇元素的名称（如 x.element_name）来访问，这大大提高了代码的可读性。
+LabVIEW 的簇传递给 Python 时，会被转换为元组（Tuple）。自 LabVIEW 2021 起，如果簇中的元素都带有标签（label），它还会被转换为命名元组（NamedTuple）：在 Python 代码中既可以通过下标（如 x[0]）访问元素，也可以通过簇元素的标签名（如 x.element_name）来访问，可读性好得多。反过来，元素没有标签的簇只能得到普通元组，想用命名元组就必须先给每个元素加上标签。
 
 元组与数组比较类似，简单来说，元组可以看做是一个不可变的数组。元组的“+”运算也与数组的运算相似，都是把两个输入数据衔接在一起。因此，把拥有两个元素的簇 (2, 3) 和 (4, 5) 传递给同样一个 Python 函数，函数的返回值是一个拥有 4 个元素的簇： (2, 3, 4, 5)。
 
@@ -126,13 +138,13 @@ print(string_concat(2, 3))
 
 但是，建议数据类型毕竟只是“建议”，即便把整数作为参数传给这个函数，Python 解释器也并不会报错。（Python 中有专用的工具和开发环境，可以检查报告这种类型错误，所以在 Python 代码中加入建议数据类型是有意义的。） LabVIEW 在调用这个函数时，也同样可以输入其他类型数据而不出错。
 
-如果 Python 函数参数的类型是数值、字符串或簇（在 Python 中是 tuple），那么这些参数就是通过值传递的，Python 函数内部的任何操作都不会改变这些参数在函数外部的值。在 Python 函数内部，如果得到了某个数值、字符串或元组类型的数据，是不能够通过输出参数的方式，把这些数据传递给 VI 的，只能通过返回值把它们从 Python 传递到 LabVIEW。如果，输入参数的类型是数组，那么在调用 Python 函数时，会采用传引用的方式（关于传值和传引用可以参考 [LabVIEW 的运行机制](optimization_mechanism) 一节）。也就是说，Python 函数可以改变输入数组中的数据，再通过同一个参数把修改后的值输出出来。比如下面这个 VI：
+如果 Python 函数参数的类型是数值、字符串或簇（在 Python 中是 tuple），那么这些参数就是通过值传递的，Python 函数内部的任何操作都不会改变这些参数在函数外部的值。在 Python 函数内部，如果得到了某个数值、字符串或元组类型的数据，是不能够通过输出参数的方式，把这些数据传递给 VI 的，只能通过返回值把它们从 Python 传递到 LabVIEW。数组（在 Python 中对应 list）也一样要遵守 LabVIEW 的数据流规则：Python 函数可以在内部修改这个 list，但修改后的结果必须经由 Python Node 上配置的输出端子或返回值送回 LabVIEW，后文还会专门说明。比如下面这个 VI：
 
 ![images_2/z121.png](images_2/z121.png "使用数组输出")
 
 它调用了一个叫做 append_array 的 Python 函数，函数没有返回值。函数有两个输入，分别是字符串数组 a，和字符串 b。在 Python 函数内部，对两个输入数据都做了改变，首先把 b 复制一份在衔接起来，如果 b 的输入值是 "pig"，在操作后，b 在函数内的值就变成了 "pigpig"。接下来又把字符串 b 追加在数组 a 后面。如果 a 的输入值是 ["dog", "cat"]，在操作之后，就会变成是 ["dog", "cat", "pigpig"]。
 
-运行上图的 VI，由于输入数据 a 是一个数组，我们可以从输出数据中看到 Python 函数内部对它的改变，因此，控件 a out 中的数据是 ["dog", "cat", "pigpig"]；输入数据 b 是一个字符串，是传值的，Python 函数内部对它的改变不会输出出来，所以控件 b out 中的数据与输入相同，仍然是 "pig"。
+运行上图的 VI，控件 a out 中的数据是 ["dog", "cat", "pigpig"]，能看到 Python 函数内部对数组 a 的改变——但这不是因为数组是“传引用”的，而是因为 Python Node 上为 a 配置了输出端子并连接到了 a out，修改后的数据是从这个输出端子流出来的。输入数据 b 是一个字符串，Python 函数内部对它的改变不会输出出来，所以控件 b out 中的数据与输入相同，仍然是 "pig"。
 
 Python 允许函数有多个返回值，比如运行下面的程序，将会得到 x = 5; y = "pig":
 
@@ -152,17 +164,17 @@ LabVIEW 调用 Python 函数只能传递以上介绍到的几种简单数据类�
 
 #### 关于数组和可变对象的数据传递
 
-如果输入参数的类型是数组（在 Python 中对应 List），虽然 Python 语言本身是“传对象引用”的，且 List 是可变对象（Mutable），但在 LabVIEW 调用 Python 节点时，必须符合 LabVIEW 的数据流规则。
+数组在 Python 中对应 list。Python 语言本身是“传对象引用”的，list 又是可变对象（Mutable），函数内部用 append 之类的方法改动它，看起来像是“传引用”。但在 LabVIEW 这一侧，数据要在 LabVIEW 数组和 Python list 之间转换，整个调用必须符合 LabVIEW 的数据流规则。
 
-如果你在 Python 函数内部修改了传入的数组（例如使用了 append 方法），必须在 LabVIEW 的 Python Node 上配置对应的输出参数（Output） 或 返回值（Return value），并将该输出端子连接到后续程序中，才能在 LabVIEW 中获取到修改后的数据。
+因此，如果你在 Python 函数内部修改了传入的数组，必须在 LabVIEW 的 Python Node 上配置对应的输出端子（Output）或返回值（Return value），并把该输出端子连接到后续程序中，才能在 LabVIEW 中获取到修改后的数据。
 
-并不是像 C 语言指针那样“原地修改”LabVIEW 输入控件的值；LabVIEW 依然遵循“左进右出”的数据流原则。如果只连接输入而不连接输出，LabVIEW 后续代码中的数组将保持原样，不会被 Python 代码改变。
+这不是像 C 语言指针那样“原地修改”LabVIEW 输入控件的值；LabVIEW 依然遵循“左进右出”的数据流原则。如果只连接输入而不连接输出，LabVIEW 后续代码中的数组将保持原样，不会被 Python 代码改变。
 
 ### 应用实例
 
-大多数可以用 Python 实现的功能，仅用 LabVIEW 也能实现。但是，Python 仍然具有一些明显优势，最重要的一点是 Python 拥有强大的开源社区。开源社区为 Python 贡献了海量的开源免费资源包（或者库函数），其中一些资源还是其它任何语言上都无法找到的，比如在人工智能领域，目前超过 90% 的研究成果（发表的论文）都是基于 PyTorch 库的。（PyTorch 起源于 Lua 语言的 torch 库，但 torch 已经停止开发了。）
+大多数可以用 Python 实现的功能，仅用 LabVIEW 也能实现。但是，Python 仍然具有一些明显优势，最重要的一点是 Python 拥有强大的开源社区。开源社区为 Python 贡献了海量的开源免费资源包（或者库函数），其中一些资源还是其它任何语言上都无法找到的，比如在人工智能领域，主流的深度学习框架（如 PyTorch）都以 Python 作为主要接口，相关的模型、工具和社区资源也大多先在 Python 生态里出现。（PyTorch 起源于 Lua 语言的 torch 库，但 torch 已经停止开发了。）
 
-我们挑选一个小功能演示一下 LabVIEW 调用 Python 代码：生成 QRCode。LabVIEW 本身不具备生成 QRCode 的功能，它只能通过包装某些开源库来实现这一功能。Python 拥有这样的开源库，比如 Python 的 qrcode 库。首先在 Python 环境中，使用 pip 命令安装这个库：
+我们挑选一个小功能演示一下 LabVIEW 调用 Python 代码：生成 QRCode。LabVIEW 本身不具备生成 QRCode 的功能，它只能通过包装某些开源库来实现这一功能。Python 拥有这样的开源库，比如 Python 的 qrcode 库。首先在 Python 环境中，使用 pip 命令安装这个库（下面的输出是笔者早年在 Python 3.9 环境中的记录，现在按受支持的版本创建环境后，包的版本号会有所不同，步骤不变）：
 
 ```
 (base) qizhen@deep:~$ conda activate lv
@@ -204,12 +216,16 @@ Python 中很多图像处理相关的函数都是用到了 pillow，一个图像
 
 ## ActiveX
 
+先说明本节的定位：ActiveX 是 Windows 平台上的遗留技术。本节保留它，是为了维护老系统、以及调用 Office 自动化这类至今仍以 COM 为接口的服务，而不是推荐在新项目中选用它。几个标志性的退役时间点：Flash 已于 2020 年底终止支持，Internet Explorer 已于 2022 年 6 月退役，Windows Media Player 的 ActiveX 控件也随那一代 Windows 生态一同老去。早年靠 ActiveX 往前面板里塞网页、Flash 动画、媒体播放器的做法，今天都不应再照搬：浏览网页请改用 LabVIEW 2026 Q1 起提供的原生 Web Browser 前面板控件（见下文），其余需求也应先找原生控件或 .NET 方案。
+
+使用 ActiveX 还有两个硬约束：它只在 Windows 上可用；控件的位宽必须与 LabVIEW 一致，32 位 LabVIEW 只能加载 32 位 ActiveX 控件，64 位 LabVIEW 只能加载 64 位的，许多老控件只有 32 位版本，这也是老程序难以迁移到 64 位 LabVIEW 的常见原因之一。
+
 ### ActiveX 控件
 
 提起 ActiveX，一般是指基于标准 COM 接口来实现对象连接与嵌入的 ActiveX 控件。ActiveX 控件最早是针对微软的 Internet
 Explorer 设计的。通过定义容器（调用 ActiveX 控件的程序）和组件（ActiveX 控件）之间的接口规范，用户可以很方便地在多种容器中使用 Active 控件，而不必修改控件的代码。ActiveX 控件支持网页通过脚本和控件交互，产生更加丰富的效果。
 
-后来，ActiveX 规范被更广泛地应用到了各种软件领域。越来越多的软件采用了这一规范，并制作出了大量功能丰富的 ActiveX 控件。使用 LabVIEW 来制作一个 ActiveX 控件也许理论上可行，但操作起来非常麻烦，至今还未看到有人这样做过。然而，在 LabVIEW 中使用 ActiveX 控件却是相当方便的。通过使用 ActiveX 控件，可以非常方便地为程序添加诸如网页浏览、Flash 动画播放等功能。
+后来，ActiveX 规范被更广泛地应用到了各种软件领域。越来越多的软件采用了这一规范，并制作出了大量功能丰富的 ActiveX 控件。使用 LabVIEW 来制作一个 ActiveX 控件也许理论上可行，但操作起来非常麻烦，至今还未看到有人这样做过。早年在 LabVIEW 中使用 ActiveX 控件相当方便，网页浏览、Flash 动画播放等功能都是这样加上去的；但如上所述，这些用法所依赖的 Flash、IE 等平台已经退役，今天只剩下维护老程序时还会遇到。
 
 本书的目的主要是介绍 LabVIEW 语言，有关 ActiveX 的规范及其控件的内容可以参考有关书籍。假如仅仅作为 ActiveX 控件的使用者，那就用不着去详细学习 ActiveX 的规范，只要知道需要用到的控件有哪些方法属性，并且会实际使用就可以了。
 
@@ -224,13 +240,15 @@ Explorer 设计的。通过定义容器（调用 ActiveX 控件的程序）和�
 
 #### 浏览网页
 
-LabVIEW 自身并没有提供上网浏览网页的控件，但是它可以利用 IE 提供的 ActiveX 控件浏览网页。使用网页浏览 ActiveX 控件，首先要在 VI 的前面板上放置一个 ActiveX 容器，然后插入“Microsoft Web Browser”控件。
+现在要在前面板上浏览网页，首选 LabVIEW 2026 Q1 起提供的原生 Web Browser 前面板控件：它由 LabVIEW 自己提供，不依赖 IE 内核，能正常渲染现代网页，也没有 ActiveX 的位宽和注册问题。下面的 ActiveX 做法只作为维护老程序时的参考保留。
+
+老做法是利用 IE 提供的 ActiveX 控件浏览网页：先在 VI 的前面板上放置一个 ActiveX 容器，然后插入“Microsoft Web Browser”控件。这个控件是 IE 内核，IE 已于 2022 年 6 月退役，许多现代网页在它里面无法正常显示，也不该再把它放进新程序。
 
 在新版的 LabVIEW 中，已经把一些常用的 ActiveX 控件和.NET 控件放置在了控件选板上（位于“.NET 与 ActiveX”控件选板），它包括网页浏览控件、Windows Media Player 等，可以直接选择使用：
 
 ![使用 ActiveX 的控件选板](images/image367.png)
 
-这些控件是由其它公司提供的 ActiveX 和.NET 控件，并不是由 LabVIEW 提供的。需要浏览网页时，调用“WebBrowser”控件的“Navigate”方法就可以了：
+这些控件是由其它公司提供的 ActiveX 和 .NET 控件，并不是由 LabVIEW 提供的。维护老程序、需要浏览网页时，调用“WebBrowser”控件的“Navigate”方法就可以了（新程序请改用上面说的原生 Web Browser 控件）：
 
 ![调用浏览器控件的“浏览”方法](images/image368.png)
 
@@ -240,9 +258,9 @@ LabVIEW 自身并没有提供上网浏览网页的控件，但是它可以利用
 
 这里需要注意的是，ActiveX 控件通常都提供了大量的属性和方法。如果想了解这些属性和方法的使用，需要查看这个 ActiveX 控件的帮助文档。如果无法找到相关文档，可以联系 ActiveX 控件的生产厂家以寻求帮助。
 
-#### 播放 mp3 音乐
+#### 播放 mp3 音乐（遗留示例）
 
-Windows Media Player ActiveX 控件具有媒体播放的功能。如果程序需要播放 mp3 或视频等，可以使用这一个控件。下图是使用 Windows Media Player ActiveX 控件的 VI 前面板：
+Windows Media Player ActiveX 控件具有媒体播放的功能，这是早年常见的用法；该控件随旧版 Windows 生态一同老去，新程序不应再依赖它，这里仅作为维护老程序的示例保留。下图是使用 Windows Media Player ActiveX 控件的 VI 前面板：
 
 ![使用 Windows Media Player ActiveX 控件的 VI 前面板](images/image370.png)
 
@@ -326,17 +344,28 @@ ActiveX 在广义上是指微软公司的整个 COM 架构。LabVIEW 可以通�
 
 ## .NET
 
-.NET Framework 是微软提供的一套软件开发平台。目前市面上已有大量的基于.NET 架构的控件和服务供用户选择。在 LabVIEW 中可以很方便地使用这些控件和服务，使用它们的方法与使用 ActiveX 对象的方法极为类似。因此本章也不再重复详细阐述了，仅举一最简单的例子。
+.NET 是微软提供的一套软件开发平台，市面上有大量的 .NET 类库和服务可供调用。在 LabVIEW 中使用 .NET 对象的方法与 ActiveX 类似（构造、属性、方法、事件），但先要分清两条完全不同的线，选错了线，程序集根本加载不进来：
 
-.NET 库中也有网页浏览控件。在 VI 的前面板上放置一个.NET 容器，然后插入“System.Windows.Forms”程序集中的“WebBrowser”控件：
+| | .NET Framework 4.8 | .NET 8 |
+| --- | --- | --- |
+| 定位 | Windows 上的遗留运行时，微软只做维护 | 现代跨平台运行时，仍在演进 |
+| LabVIEW 支持 | 长期以来一直支持 | 2024 Q3 预览，2025 Q1 起在 Windows 上正式支持，2026 Q3 扩展到 Linux |
+| 前面板容器 | 支持：.NET 容器里放 WinForms 控件 | 不支持：前面板 .NET 容器至今只有 .NET Framework 4.8 / WinForms 这一条线 |
+| 典型用途 | 维护老程序、往前面板上放现成的 WinForms 控件 | 在框图上调用现代类库（数据处理、通信、第三方 SDK 等） |
+
+也就是说，往前面板上嵌入 .NET 控件，用的仍是 .NET Framework 4.8 和 WinForms；想用 .NET 8 的类库，则是在框图上通过 .NET 节点调用，不涉及前面板容器。两条线的程序集不能混用：为 .NET Framework 编译的程序集不能在 .NET 8 会话里加载，反之亦然，引用之前先确认程序集的目标框架。
+
+在框图上调用 .NET 对象，常用的是“互联接口 -\> .NET”选板上的几个节点：Constructor Node 创建对象，Property Node 读写属性，Invoke Node 调用方法，事件则用 Register Event Callback 节点注册回调 VI（与 ActiveX 事件回调的用法类似，回调里把通知转成 LabVIEW 用户事件再交给事件结构处理）。用完之后要用 Close Reference 关闭引用。更完整的说明见[网络服务、.NET 与 ActiveX 接口](vi_server_for_net)一节。
+
+下面这个例子是前面板容器的用法，属于 .NET Framework / WinForms 那条线，而且已经过时，仅作维护参考：.NET 库中也有网页浏览控件，在 VI 的前面板上放置一个 .NET 容器，然后插入“System.Windows.Forms”程序集中的“WebBrowser”控件：
 
 ![选择网页浏览.NET 控件](images/image385.png)
-
 
 然后调用它的“Navigate”方法，即可浏览一个网页：
 
 ![浏览网页](images/image386.png)
 
+需要提醒的是，这个 WinForms WebBrowser 控件内部是 IE 内核，属于遗留组件，IE 已于 2022 年 6 月退役，现代网页在其中多半无法正常显示。新程序要在前面板上浏览网页，请使用 LabVIEW 2026 Q1 起的原生 Web Browser 前面板控件，不要再用这个控件。
 
 ## EXE
 
