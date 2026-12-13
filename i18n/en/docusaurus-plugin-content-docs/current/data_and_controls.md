@@ -32,6 +32,8 @@ For effective use of Labels and Captions in your VIs, consider the following rec
 | **User Interface VIs** | Hidden; keep in English to simplify international development. | Visible; localized into the target user language. |
 | **API VIs** | Visible; keep in English (avoid showing default values here). | Visible; localized. Include default values and units in parentheses (e.g., `Timeout (ms: 1000)`). |
 
+The English-label advice in the table also has an encoding reason, and it has only partly changed: LabVIEW 2026 Q3 supports UTF-8 in captions and control data, but labels are still not covered. So keep labels in English as stable identifiers, and put localized text in captions, which may now safely use your users' language.
+
 Only the Caption property can be modified dynamically while a VI is running. If you see a control that has different names on the Front Panel and the Block Diagram, it means the Front Panel is showing the Caption while the Block Diagram is showing the Label.
 
 
@@ -121,7 +123,7 @@ A single Property Node can get or set multiple properties. Drag the bottom edge 
 
 LabVIEW executes stacked properties sequentially from top to bottom. If setting a property near the top fails, the node halts immediately, and the remaining properties below it are ignored.
 
-*Note: Property Nodes have a **Value** property, but using it to pass data is much slower than using wires or local variables. If you only need to pass data, avoid using the Value property node. However, the **Value (Signaling)** property is useful because writing to it programmatically triggers a "Value Change" event, which we will discuss in [Event Structures](pattern_ui).*
+*Note: Property Nodes have a **Value** property, but it is usually the slowest way to pass data—slower than a wire or a local variable, especially when you do it frequently, with large data, or in a tight loop, since it goes through the front panel. For an occasional UI update the difference rarely matters, so judge by the scenario rather than by a fixed ranking; as a rule, if you only need to pass data, prefer a wire or a local variable. The **Value (Signaling)** property is still useful because writing to it programmatically triggers a "Value Change" event, which we will discuss in [Event Structures](pattern_ui).*
 
 By default, Property Nodes display short names (English abbreviations). You can display long names (localized descriptions) by right-clicking the node and checking **Name Format -> Long Names**:
 

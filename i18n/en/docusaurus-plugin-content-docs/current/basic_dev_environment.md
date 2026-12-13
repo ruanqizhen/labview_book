@@ -24,7 +24,7 @@ You can configure many other details here, such as the blinking frequency of UI 
 
 ### Configuration Files (`LabVIEW.ini`)
 
-LabVIEW saves these preferences in a configuration file. On Windows, this is `LabVIEW.ini`, located in the same directory as `LabVIEW.exe`. Once you are familiar with its syntax, you can edit this file directly to configure advanced settings. We will explore how to read and write configuration files programmatically in the [File I/O](pattern_file) chapter.
+LabVIEW saves these preferences in a configuration file. On Windows, this is `LabVIEW.ini`, located in the same folder as `LabVIEW.exe`—for the 64-bit edition typically `C:\Program Files\National Instruments\LabVIEW 20xx\LabVIEW.ini`, and for the 32-bit edition under `C:\Program Files (x86)\National Instruments\LabVIEW 20xx\`. (The `LabVIEW Data` folder in your Documents is something else: it holds user data such as custom palettes, not `LabVIEW.ini`.) Once you are familiar with its syntax, you can edit this file directly to configure advanced settings; because it lives under Program Files, you will need administrator rights to save your changes. We will explore how to read and write configuration files programmatically in the [File I/O](pattern_file) chapter.
 
 
 ## Optimizing the Palettes
@@ -91,7 +91,7 @@ Press **Ctrl+Space** to open the Quick Drop search bar. Type the name of the fun
 
 ![Quick Drop](../../../../docs/images_2/z133.png "Quick Drop")
 
-*Note: The **Ctrl+Space** shortcut conflicts with the default Chinese input method toggle in Windows. If you use a Chinese input method, you should change this shortcut. Go to **Tools -> Options -> Environment**, scroll down to the **Keyboard Shortcuts** section, and map Quick Drop to an alternative like **Ctrl+Shift+Space** or **Ctrl+Alt+Space**.*
+*Note: **Ctrl+Space** is the default Quick Drop shortcut. It can conflict with other software—for example, the default Chinese input method toggle in Windows. If it conflicts on your system, change it under **Tools -> Options -> Environment**, in the **Keyboard Shortcuts** section.*
 
 ### Quick Drop Shortcuts
 
