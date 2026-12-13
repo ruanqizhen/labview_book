@@ -21,24 +21,34 @@ This technique is also useful for creating multi-color plots. For example, if yo
 
 ## Displaying Large Datasets
 
-High-speed DAQ boards can capture millions of samples per second. Directly rendering millions of points onto a Waveform Graph or Chart is extremely inefficient and can cause the user interface to freeze.
+High-speed DAQ hardware can produce hundreds of megabytes, even gigabytes, of data in a few minutes. Loading all of it into a Waveform Graph is a poor idea: drawing tens of millions of points takes real time, the UI stutters, and memory pays for the extra copy.
 
-Furthermore, displaying millions of points is unnecessary due to physical monitor limits. On a standard display with a width of 1920 pixels, a graph can resolve at most 1,920 horizontal data points. Passing more data points than the pixel width of the control is a waste of memory and CPU cycles. For maximum performance, you should downsample the dataset before rendering to match the display resolution.
+A screen cannot show that much data anyway. On a 4K monitor (3840x2160), a graph control is at most about 3,840 pixels wide, so one curve can resolve at most about 3,840 horizontal positions; a common 1920x1080 screen offers about 1,920. Handing the graph tens of millions of points means most of them land in the same pixel column and paint over each other — pure waste. For performance, pass the graph only about as many points as the display can resolve.
 
-To keep the overall shape of the signal intact, you can use uniform decimation (downsampling). For example, if the raw data contains 100,000 points and the graph control width is 200 pixels, extract every 500th sample to build a decimated display array:
+To keep the waveform's shape while doing so, downsample (decimate) the data for display. The beginner's mistake is to take every Nth sample. That is genuinely dangerous: decimation without low-pass filtering causes aliasing, distorts the thumbnail waveform, and can drop a brief glitch or peak-warning spike entirely if it happens to fall between the kept samples. The person watching the graph concludes the signal is clean — the one mistake measurement software must not make.
 
-![images_2/image75.png](../../../../docs/images_2/image75.png "Downsampling for display")
+The correct display decimation is Min-Max decimation: split the raw data into as many buckets as you have pixel columns (about 1,000 buckets for a 1,000-pixel-wide graph), and in each bucket keep the maximum and the minimum. Whatever the zoom level, the true envelope — highest peaks, lowest troughs, and any sudden glitch — stays on screen, while the point count collapses.
 
-Rendering large datasets is a common source of performance bottlenecks. Reading gigabytes of binary data from disk and decimation-on-the-fly are CPU-heavy operations. If an application must load and display large files frequently, a best practice is to pre-calculate and save a decimated "thumbnail" dataset alongside the raw file (e.g., in a TDMS file with a separate low-resolution channel group). The application can then load the thumbnail file instantly for full-span displays, bypassing the need to parse the entire raw file.
+Here is the worked example, done the Min-Max way. Suppose the raw data has 100,000 points and the graph offers about 200 pixel columns for plotting (small numbers for readability; the principle is identical with 3,840 buckets on a 4K screen):
 
-While a decimated thumbnail preserves the macro shape of the signal, it loses micro details. If the user uses the Zoom tool to inspect a specific interval of the waveform, the decimated data will look pixelated or incorrect. When a zoom event is detected (such as via the **XScale.Range: Value Change** event), the application must intercept the event, query the active coordinate range, read only the corresponding raw data slice from disk, downsample it to fit the current pixel width, and update the graph.
+1. Points per bucket = 100,000 / 200 = 500. Slice the 1D array into 500-point segments. When the count divides evenly, Reshape Array turns it into a 200-by-500 2D array; otherwise use a For Loop with Array Subset per segment — a shorter final bucket is fine.
+2. For each segment, Array Max & Min returns both extremes and their index positions within the segment.
+3. Interleave each bucket's minimum and maximum into the result array: 400 points, two per bucket. One detail matters: order the pair by which extreme actually occurred first (compare the two indices from step 2), or the slope you draw may run opposite to the real signal and mislead anyone zooming in. It hardly matters for a quick overview; in a reusable subVI, get the order right.
+4. Fix up the time axis. If the data is a Waveform, the new dt is the original dt times 500/2 and t0 is unchanged. With an XY Graph you can compute each output point's true timestamp instead — most accurate, at the cost of carrying an X array.
 
-For example, suppose a signal is sampled at 10 kHz for 10 seconds (100,000 raw points). Our graph has a display width of 200 pixels. To show the full 10 seconds, we extract every 500th point, resulting in a 200-point array spanning the full 10 seconds (effective sampling rate of 20 Hz).
+The screenshot below is from the old version of this example and shows the every-500th-sample approach. Treat it as a counterexample: the thumbnail looks smooth, but any spike narrower than 500 samples may have been sampled away. Redone with Min-Max, the diagram gains only the bucketing and extreme-finding steps, and the displayed envelope visibly thickens — that thickness is the signal's real peak-to-peak range.
 
-If the user zooms in to inspect the interval between the 3rd and 4th seconds, the display area focuses on raw samples 30,000 to 40,000 (10,000 points). To display this 1-second window on the 200-pixel graph, the application reads the 10,000 raw points and extracts every 50th sample, resulting in a 200-point array that reveals the high-resolution details of that specific second.
+![images_2/image75.png](../../../../docs/images_2/image75.png "Decimating data for display (the every-Nth-sample counterexample; see text)")
+
+Displaying large datasets is a major source of sluggish programs, and reading gigabytes from disk only to decimate on the fly is expensive too. If a large data file is opened and displayed often, save a Min-Max thumbnail alongside the raw data (for example, as a separate low-resolution channel group in the same TDMS file; see [Data Storage](measurement_storage)). Full-span views then load the thumbnail instantly instead of parsing the whole file.
+
+A decimated thumbnail preserves the overall shape and peak envelope but loses detail, so when the user zooms into a small interval with the graph's zoom tools, the thumbnail is no longer enough. The program must recompute for the visible window: slice the corresponding raw samples and Min-Max decimate just that slice to the pixel count. The graph's XScale.Range property (or its Value Change event) tells you which interval the user is looking at.
+
+Continuing the example: sampled at 10,000 points per second for 10 seconds, 100,000 points total, graph width 200 pixel columns. The full view uses 200 buckets of 500 points, producing 400 points spanning the same 10 seconds.
+
+Now the user zooms into seconds 3 to 5: raw samples 30,000 to 50,000, 20,000 points. Min-Max again with 200 buckets, now 100 points per bucket, still 400 output points — but each bucket now covers 10 ms instead of 50 ms, and detail emerges. Each further zoom repeats the process until a bucket approaches a single sample, at which point you display raw data directly. Every zoom level reads and processes only the current window; this is exactly how professional waveform viewers stay fluid with gigabyte files.
 
 ![Using the zoom tool to view waveform details](../../../../docs/images/image469.png)
-
 
 ## High-Speed Real-Time Visualization
 

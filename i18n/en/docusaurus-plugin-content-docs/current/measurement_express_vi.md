@@ -109,6 +109,16 @@ This VI opens a step-by-step configuration wizard that guides you through select
 
 Users first select a type of signal to measure. The wizard then presents compatible hardware options. After selecting the hardware, it's configured as needed.
 
+### From DAQ Assistant to the DAQmx API: Generate NI-DAQmx Code
+
+The DAQ Assistant is most beginners' first contact with DAQmx, but it has a clear ceiling: the configuration is locked inside a dialog, and advanced needs — trigger details, buffer sizing, multi-task synchronization — cannot be expressed there. Any program that grows will eventually move to the low-level DAQmx API described in the previous chapter. Fortunately NI provides a standard migration path, so you do not have to write it from scratch:
+
+1. Get the acquisition working in the DAQ Assistant first (channels, range, sample rate, acquisition mode) and confirm the signal looks right.
+2. Right-click the DAQ Assistant on the block diagram and choose **Generate NI-DAQmx Code**.
+3. LabVIEW replaces the Express VI with the equivalent chain of low-level nodes — DAQmx Create Virtual Channel, DAQmx Timing, DAQmx Trigger if configured, DAQmx Read, DAQmx Clear Task — with every parameter already filled in from the dialog. The generated code runs as-is.
+
+From there, evolve the generated code: replace constants such as sample rate and range with front-panel controls or configuration-file parameters, put Read in a loop for continuous acquisition, and add error handling and stop logic. The value of this path is that the configuration is already proven in the wizard, and the generated code is idiomatic DAQmx — learning the API from it beats guessing at the palette. Treat the DAQ Assistant as a configuration checker and code generator, not as a node that stays in a finished program.
+
 Since not every developer has access to dedicated NI DAQ hardware, standard PC sound cards are excellent for demonstrations. A sound card acts as a basic dual-channel analog input/output device. 
 
 In the following example, we will build a program that generates a simulated sine wave, outputs it through the PC speakers, records the sound using a microphone, and compares the power spectra of the generated vs. captured waveforms.
@@ -135,6 +145,7 @@ While Express VIs make rapid prototyping easy, they only support standard, high-
 ### Cons
 - **Limited Selection**: Only a small subset of standard LabVIEW functions are available as Express VIs. You cannot build a complex application using Express VIs alone.
 - **Performance Overhead**: Because they compile generic, all-in-one code to handle many options, they consume more memory and execute slower than optimized standard VIs.
+- **The Dynamic Data Type**: Many Express VIs communicate through the thick blue Dynamic Data wire, a variant-like bundle that hides whether it carries a waveform, timestamps, or multiple channels. You lose LabVIEW's what-you-see-is-what-you-get type checking, and because most standard math, array, and signal-processing functions do not accept the blue wire, programs fill up with Convert From/To Dynamic Data nodes. Each conversion copies the whole block of waveform data again; with many channels at high sample rates, that copying overhead becomes a real CPU and memory-bandwidth burden that drags on responsiveness and throughput.
 
 
 ## Creating Custom Express VIs
