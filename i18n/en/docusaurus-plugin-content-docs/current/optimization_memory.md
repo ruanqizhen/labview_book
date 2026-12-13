@@ -10,7 +10,7 @@ This display breaks down a VI's memory usage into four main parts: front panel o
 
 Given LabVIEW's approach to memory management, here are strategies to enhance memory efficiency in LabVIEW programming:
 
-1. **Break down complex VIs into multiple subVIs.** Implementing subVIs introduces additional front panel and block diagram overhead but does not increase the code and data footprint. Since program execution primarily requires the code and data segments, subVIs do not incur extra runtime memory usage. A significant benefit of subVIs is LabVIEW's ability to efficiently reclaim their temporary data space once the subVI finishes executing, optimizing memory utilization.
+1. **Break down complex VIs into multiple subVIs.** Each subVI has its own code space and data space, so splitting code into subVIs is not free of extra memory; but at runtime only the code and data segments are loaded, while front panels and block diagrams stay out of memory until displayed, which is still a good trade. A subVI's data space is generally retained after it finishes and reused on the next call, rather than being released immediately — this avoids repeated allocation and freeing, at the cost of holding that memory until the VI is unloaded.
 
 2. **Refrain from making subVIs reentrant unless necessary.** Reentrant VIs allocate separate data spaces for each instance (clone) at runtime, leading to higher memory consumption.
 
@@ -23,7 +23,7 @@ Given LabVIEW's approach to memory management, here are strategies to enhance me
 
 Unlike languages like C, LabVIEW does not require or provide functions for manual memory allocation and deallocation. Instead, LabVIEW manages memory automatically, allocating or reclaiming it as needed. This automatic memory management prevents the common memory leak bugs associated with manual pointer management.
 
-In LabVIEW, memory leaks typically arise when references or resources are opened/allocated but not closed or released. For instance, file, network, or VI Server operations require opening a resource and obtaining a reference or handle. If this reference is not explicitly closed, the associated memory and system resources remain allocated, leading to a resource or memory leak. This can happen with refnums, file info, database connections, ActiveX/generic references, or any functions that allocate system handles.
+In LabVIEW, the most common memory leak is opening a resource and forgetting to close it: file, network, or VI Server operations return a reference or handle, and if it is never closed, the associated memory and system resources remain allocated. But unclosed resources are not the only cause. An unbounded queue that is only ever enqueued to, an array or string that only grows inside a loop, event registrations that are never unregistered, Data Value References (DVRs) that are never deleted, VI references that are never closed, unreleased .NET/ActiveX references, and caches that only accumulate and are never pruned all make memory grow without bound — in every case, data that is no longer needed is still being referenced.
 
 Because memory leaks accumulate dynamically at runtime, they cannot be detected through the static VI Properties dialog. However, you can monitor for potential memory leaks in LabVIEW programs using the Task Manager in Windows. For example, consider a loop that repeatedly creates XML documents or opens files without closing the handles. Each iteration allocates more memory, causing the application's memory usage to steadily climb.
 
@@ -33,7 +33,9 @@ The resulting memory growth can be observed in the Windows Task Manager. In the 
 
 ![Observing system memory usage with Windows Task Manager](../../../../docs/images/image677.png)
 
-To isolate LabVIEW's memory usage, you can monitor the memory consumption of the `LabVIEW` (or `LabVIEW.exe`) process under the **Details** or **Processes** tab. A steady, unbounded increase in memory usage (such as working set or commit size) while the program runs is a clear sign of a memory leak:
+To isolate LabVIEW's memory usage, monitor the `LabVIEW.exe` process on the **Details** tab, watching the **Working set (memory)**, **Commit size**, and **Peak working set** columns (older Task Manager column names such as "Page File Usage" and "Peak Memory Usage" no longer exist). A steady increase that never comes back down while the program runs is a clear sign of a memory leak:
+
+Also mind the bitness ceiling: a 32-bit LabVIEW process has an address space of roughly 4 GB, and less than that is actually usable, so large arrays and images easily hit the limit and fail with out-of-memory errors. Unless something forces 32-bit (for example a driver or DLL that only exists in a 32-bit version), prefer 64-bit LabVIEW for new projects.
 
 ![Tracking LabVIEW's memory usage](../../../../docs/images/image678.png)
 
@@ -86,7 +88,7 @@ Apart from employing a subVI, buffer reuse can also be facilitated using shift r
 
 By wrapping the calculation in a single-iteration loop (e.g., a While Loop with a `True` constant wired to the stop terminal) and passing the array through shift registers, we tell the compiler that the input and output data share the same buffer. LabVIEW will reuse this buffer for the intermediate math operations rather than allocating new ones. The memory usage of the VI drops to about one-sixth of the original size.
 
-Using shift registers inside a single-iteration loop solely for memory optimization is a somewhat non-intuitive workaround that can harm code readability. To address this, LabVIEW introduced the **In-Place Element Structure** (located in **Programming -> Application Control -> Memory Control**). This structure explicitly instructs the compiler to perform operations in-place. The following program uses this structure to achieve the same memory optimization as the shift register workaround, but in a much cleaner and more readable way:
+Using shift registers inside a single-iteration loop solely for memory optimization is a somewhat non-intuitive workaround that can harm code readability. To address this, LabVIEW introduced the **In-Place Element Structure** (located in **Programming -> Structures**). This structure explicitly instructs the compiler to perform operations in-place. The following program uses this structure to achieve the same memory optimization as the shift register workaround, but in a much cleaner and more readable way:
 
 ![Cache reuse implemented with the In-Place Element Structure](../../../../docs/images/image686.png)
 

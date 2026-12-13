@@ -23,7 +23,7 @@ Many reference types do not have dedicated controls on the palette. For example,
 
 ![Reference Controls on Sub VI Front Panel](../../../../docs/images/image230.png "Reference Controls on Sub VI Front Panel")
 
-A reference is simply a pointer to a target object (4 bytes on a 32-bit OS, 8 bytes on a 64-bit OS). The program interacts with the underlying object, not the refnum itself. The type of a reference determines what kind of object it points to—such as files, instruments, VIs, or controls.
+A reference is simply a small handle to a target object, sized to the platform (8 bytes in 64-bit LabVIEW, 4 bytes in 32-bit); code should never assume a fixed byte size for it. The program interacts with the underlying object, not the refnum itself. The type of a reference determines what kind of object it points to—such as files, instruments, VIs, or controls.
 
 On the block diagram, only the small reference value flows along the data wire, while the target object remains anchored in memory. If the reference points to a massive array or database, passing the refnum is extremely fast and memory-efficient. When a reference wire splits on the block diagram, LabVIEW only copies the pointer, not the target object itself. Both branches point to the same shared object, allowing parallel processes to read and write to it.
 
@@ -188,32 +188,51 @@ Thus, semaphores in LabVIEW are simply wrapped queues: an empty queue indicates 
 
 You can also pass references by allocating memory in a C/C++ DLL and passing the memory address (pointer) as an address-sized unsigned integer (U64 on 64-bit systems, U32 on 32-bit systems) or custom Refnum inside LabVIEW. This is useful when integrating legacy C code.
 
-The C++ code below allocates memory and returns a pointer (it requires `#include <cstring>` for `memcpy`):
+The C++ code below allocates memory and stores LabVIEW data in it (it requires `#include <cstdint>` and `#include <cstring>`). Three points matter. First, the pointer must travel as a pointer-sized integer (U64 in 64-bit LabVIEW, U32 in 32-bit; `uintptr_t`/`intptr_t` on the C side) — never squeeze a 64-bit pointer into a 32-bit integer. Second, `__stdcall` is only a 32-bit Windows calling convention; 64-bit Windows has a single unified convention, but the Call Library Function Node setting must still match the DLL. Third, ownership must be explicit: memory allocated by `CreateBuffer` on the C side must be released by `DestroyBuffer` on the C side. LabVIEW only holds the pointer value; it must not free it itself, nor use it after release.
 
 ```cpp
-int __stdcall CreateBuffer ( // Allocate memory and return pointer
-  const char data[],       // Data to store
-  int size,                // Data size
-  char** bufPointer        // Pointer to return the memory address
+#include <cstdint>
+#include <cstring>
+
+extern "C" __declspec(dllexport) int CreateBuffer(
+  const char data[],        // Data to store
+  int32_t size,             // Data size in bytes
+  uintptr_t* bufPointer     // Returns the new buffer as a pointer-sized integer
 ) {
-  char* buffer = new char[size + 4]; // Allocate memory with 4-byte size header
-  *((int*) buffer) = size;            // Store size in header
-  memcpy(buffer + 4, data, size);     // Store data
-  *bufPointer = buffer;               // Output address
+  if (size < 0 || bufPointer == nullptr) return -1;
+  char* buffer = new char[size + sizeof(int32_t)];
+  memcpy(buffer, &size, sizeof(int32_t));  // Header stores the data size
+  memcpy(buffer + sizeof(int32_t), data, size);
+  *bufPointer = reinterpret_cast<uintptr_t>(buffer);
   return 0;
 }
 
-int __stdcall GetBufferData (   // Retrieve data from memory address
-  char* bufPointer,           // Data pointer
-  char* data                  // Buffer to copy data into
+extern "C" __declspec(dllexport) int GetBufferData(
+  uintptr_t bufPointer,     // Buffer address
+  char* data,               // Caller-provided buffer for the data
+  int32_t capacity,         // Capacity of that buffer
+  int32_t* outSize          // Returns the actual data size
 ) {
-  int size = *((int*) bufPointer);
-  memcpy(data, bufPointer + 4, size); // Copy data
+  if (bufPointer == 0 || data == nullptr || outSize == nullptr) return -1;
+  const char* buffer = reinterpret_cast<const char*>(bufPointer);
+  int32_t size = 0;
+  memcpy(&size, buffer, sizeof(int32_t));
+  *outSize = size;
+  if (capacity < size) return -2;  // Buffer too small; caller retries with outSize
+  memcpy(data, buffer + sizeof(int32_t), size);
   return 0;
+}
+
+extern "C" __declspec(dllexport) void DestroyBuffer(
+  uintptr_t bufPointer      // Pointer returned by CreateBuffer
+) {
+  delete[] reinterpret_cast<char*>(bufPointer);  // Whoever allocates, frees
 }
 ```
 
-In LabVIEW, we pass the pointer value between VIs. When we need the data, we call the DLL to read it. To make the code safer, we cast the address-sized integer pointer into a custom Refnum:
+In LabVIEW, call `CreateBuffer` to store the data in C-allocated memory and pass only the pointer value between VIs, as an unsigned integer matching the address width (U64 on 64-bit systems, U32 on 32-bit). Call `GetBufferData` to copy the contents back when needed. When the memory is no longer needed, call `DestroyBuffer` exactly once: never calling it leaks memory, while calling it twice or using the pointer afterwards crashes the program. Manage ownership of this pointer the way you would a queue refnum — ideally one module creates and destroys it, and everyone else only borrows it.
+
+Passing a bare integer as a reference is error-prone (an ordinary number can be mistaken for a pointer), so cast the pointer value into a custom Refnum to represent the data reference:
 
 ![Using Data Reference Created Using C Language](../../../../docs/images/image326.png "Using Data Reference Created Using C Language")
 

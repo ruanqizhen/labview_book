@@ -186,7 +186,7 @@ The main VI's Block Diagram:
 
 ![Main VI Block Diagram and Control References](../../../../docs/images/image229.png "Main VI Block Diagram and Control References")
 
-To allow the SubVI to monitor and manipulate the main VI's controls, we generate references for the "Coordinates" indicator, the "Stop" button, and the Front Panel's pane. Right-click the controls (or scrollbar for the pane) and select **Create -> Reference**. We pass these 4-byte refnums to the SubVI.
+To allow the SubVI to monitor and manipulate the main VI's controls, we generate references for the "Coordinates" indicator, the "Stop" button, and the Front Panel's pane. Right-click the controls (or scrollbar for the pane) and select **Create -> Reference**. We pass these refnums — small handles to the objects, whose size depends on the platform bitness (8 bytes in 64-bit LabVIEW, 4 bytes in 32-bit) — to the SubVI. Code should never assume a fixed byte size for a reference, nor treat one as an ordinary integer to compute with or store.
 
 In the SubVI, we create reference input controls by right-clicking the reference terminals on the block diagram and selecting **Create -> Control**:
 

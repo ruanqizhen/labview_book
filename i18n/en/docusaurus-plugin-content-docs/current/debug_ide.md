@@ -59,7 +59,7 @@ Some common settings include:
 
 ### VI Properties
 
-VIs can be configured to disallow debugging, which optimizes execution speed and minimizes memory usage. It is common practice to disable debugging for VIs before building and distributing them to users. 
+VIs can be configured to disallow debugging, but doing so only slightly improves execution speed and slightly reduces memory usage — the gain is small. Keep **Allow debugging** enabled in your source VIs so you (and whoever inherits the code) can still debug them, and turn debugging off in the Application Builder build specification when you actually build for distribution, rather than changing every VI's properties.
 
 If you are working with a VI and find that debugging tools are unavailable, check its properties. You can enable debugging by going to `File -> VI Properties`, selecting the **Execution** category, and checking the **Allow debugging** box:
 
@@ -82,7 +82,7 @@ Execution pauses when it reaches a breakpoint, allowing you to use single-steppi
 
 If a VI does not allow you to set breakpoints, check the VI Properties to ensure **Allow debugging** is enabled.
 
-Breakpoints are saved with the VI. If you close a VI with active breakpoints, execution will still pause at them next time the VI is run, automatically opening the Block Diagram. Therefore, before distributing VIs, ensure you remove all breakpoints. You can manage and clear all breakpoints in memory by opening the **Breakpoint Manager** via `View -> Breakpoint Manager`:
+Breakpoints are saved with the VI. If you close a VI with active breakpoints, execution will still pause at them next time the VI is run, automatically opening the Block Diagram. Therefore, before distributing VIs, ensure you remove all breakpoints. You can manage and clear all breakpoints in memory by opening the **Breakpoint Manager** via `View -> Breakpoint Manager`. Since LabVIEW 2025 Q3, the Breakpoint Manager and the Probe Watch Window have been merged into a single **Debug Window**, where breakpoints and probes are managed together:
 
 ![Breakpoint Manager](../../../../docs/images/image492.png)
 
@@ -91,7 +91,7 @@ Breakpoints are saved with the VI. If you close a VI with active breakpoints, ex
 
 Probes in LabVIEW serve a similar purpose to watch windows in text-based programming environments, displaying data values at runtime. However, because LabVIEW is a dataflow-driven graphical language, data is passed along wires rather than stored in variables. Consequently, probes are attached directly to wires.
 
-To add a probe, select the **Probe Tool** from the Tools Palette or right-click a wire and select **Probe**. LabVIEW displays probe data in the **Probe Watch Window**. The left side of the window lists all active probes in memory, while the right side displays the selected probe's value. A probe on a numeric wire defaults to a numeric display:
+To add a probe, select the **Probe Tool** from the Tools Palette or right-click a wire and select **Probe**. LabVIEW displays probe data in the **Probe Watch Window** (merged with the Breakpoint Manager into the **Debug Window** since LabVIEW 2025 Q3). The left side of the window lists all active probes in memory, while the right side displays the selected probe's value. A probe on a numeric wire defaults to a numeric display:
 
 ![Numeric Data Probe](../../../../docs/images/image493.png)
 
@@ -210,6 +210,7 @@ Right-click the border and select **Edit This Subdiagram's Condition** to open t
 ![Configure Condition Dialog](../../../../docs/images_2/z127.png "Configure Condition Dialog")
 
 You can configure conditions using system-defined symbols such as:
+- `OS`: The operating system. Note that its values are not full names: Windows is `OS == Win` (writing `OS == Windows` is invalid), Linux is `OS == Linux`, and Mac is `OS == Mac`. The `OS` symbol is only available in a project environment — the VI must belong to a project (`.lvproj`); a standalone VI cannot use it.
 - `TARGET_TYPE`: The platform type (e.g., `Windows`, `Mac`, `Unix` for Linux).
 - `TARGET_BITNESS`: The bitness of the LabVIEW development environment (`32` or `64`).
 - `RUN_TIME_ENGINE`: Indicates whether the code is running in the development environment (`False`) or the LabVIEW Run-Time Engine (`True`).

@@ -35,7 +35,7 @@ The Variant data type functions similarly to `void*` in C or `Variant` in Visual
 
 ### Type Conversion
 
-When you convert data to a variant, the variant retains the original data type information. Consequently, the **Variant To Data** function can only cast the variant back to its exact original type (or a compatible type); attempting to convert it to an incompatible type will output default data and a type mismatch error.
+When you convert data to a variant, the variant retains the original data type information. Consequently, the **Variant To Data** function generally can only cast the variant back to its exact original type. Numeric types are an exception: they can be coerced, so a stored `I32` can be retrieved as a `DBL`. Variants do not recognize class inheritance, however: an object of a child class stored in a variant cannot be retrieved as its parent class, or vice versa. Attempting to convert to an incompatible type outputs default data and a type mismatch error.
 
 Below is an example of converting a custom cluster into a variant and then restoring it:
 
@@ -167,7 +167,7 @@ Dragging a malleable VI onto your block diagram allows it to accept a wide varie
 
 ### How Malleable VIs Work
 
-Malleable VIs are standard VIs with a unique file extension: `.vim`. You can convert any standard VI into a malleable VI simply by changing its extension from `.vi` to `.vim`. To compile successfully, a malleable VI must be configured as **Reentrant** and set to **Inline**:
+Malleable VIs (`.vim`), introduced in LabVIEW 2017, are standard VIs with a unique file extension. You can convert any standard VI into a malleable VI simply by changing its extension from `.vi` to `.vim`, but it must satisfy a set of hard requirements: it must be set to **Inline**; it must use **preallocated clone reentrant** execution; debugging (**Allow debugging**) and automatic error handling must be disabled; and its front panel controls must be wired to the connector pane and sit at the top level of the front panel, not inside a cluster, array, tab control, or other container. If any of these conditions is not met, the `.vim` is broken and cannot run. Inlining is not optional: clearing the **Inline** setting, or putting code that cannot be inlined (such as recursion) inside the VIM, breaks it rather than degrading it to a regular subVI; use a regular or polymorphic VI for such logic instead:
 
 ![images_2/z048.png](../../../../docs/images_2/z048.png "Malleable VI Execution Properties")
 

@@ -22,9 +22,9 @@ LabVIEW 中还有相当多的引用数据类型，它们的控件并没有列在
 
 ![子 VI 前面板的三个引用控件](images/image230.png)
 
-引用数据类型本身是一个 4 字节的数据，用这个 4 字节的数据再指向一个其它的对象，程序中真正需要使用的是它所指向的对象。各种不同引用类型的区别在于它们所指向的对象种类是不同的。比如有的引用指向一个文件，有的指向仪器设备，有的指向某个 VI 或控件。
+引用数据类型本身只是一个小小的句柄，其大小与平台位数有关：64 位 LabVIEW 下是 8 字节，32 位下是 4 字节，程序里不应假设它固定为某个字节数。程序中真正需要使用的是它所指向的对象。各种不同引用类型的区别在于它们所指向的对象种类是不同的。比如有的引用指向一个文件，有的指向仪器设备，有的指向某个 VI 或控件。
 
-在使用了这些传引用数据类型的程序框图上，数据线上流动的是引用类型本身的 4 字节数据，而它们所指向的对象是不动的。如果引用所指向的是一大块数据，那么，在节点间传递 4 字节的效率当然比传递这一大块数据要高很多。在数据线分叉的地方，LabVIEW 只需要把引用本身的 4 字节数据生成一个副本，引用所指向的对象并不需要被复制。引用副本指向的还是原来的对象，这样，程序可以在不同的代码分支中都访问同一个对象，同一块数据。
+在使用了这些传引用数据类型的程序框图上，数据线上流动的是引用句柄本身，而它们所指向的对象是不动的。如果引用所指向的是一大块数据，那么，在节点间传递一个句柄的效率当然比传递这一大块数据要高很多。在数据线分叉的地方，LabVIEW 只需要把引用句柄生成一个副本，引用所指向的对象并不需要被复制。引用副本指向的还是原来的对象，这样，程序可以在不同的代码分支中都访问同一个对象，同一块数据。
 
 ## 全局变量
 
@@ -182,32 +182,51 @@ LabVIEW 中，几个操作信号量的 VI 是开源的，我们可以看看它�
 
 这种做法的思路是，数据存放在 C 语言开辟的内存空间里，C 语言把数据的内存地址传给 LabVIEW。平时在 VI 间传递参数时，传递的是这个地址的数值；需要时，再把数据从内存中读到 LabVIEW 里使用。
 
-下列代码是一个在 C++ 语言中开辟内存空间，保存 LabVIEW 中数据的一个范例函数（需包含头文件 `<cstring>` 以使用 `memcpy`）：
+下列代码是一个在 C++ 语言中开辟内存空间、保存 LabVIEW 中数据的范例（需包含头文件 `<cstdint>` 和 `<cstring>`）。注意三点：第一，指针必须用指针大小的整数传递（64 位 LabVIEW 下是 U64，32 位下是 U32），在 C 侧对应 `uintptr_t`/`intptr_t`，绝不能用 32 位整数去装 64 位指针；第二，`__stdcall` 只是 32 位 Windows 的调用约定，64 位 Windows 下调用约定是统一的，写不写都一样，但 LabVIEW 调用库函数节点里的调用约定设置必须与 DLL 一致；第三，所有权必须明确：内存由 C 侧 `CreateBuffer` 分配，就必须由 C 侧的 `DestroyBuffer` 释放，LabVIEW 侧只能保管这个指针值，不能自己去释放它，也不能在释放之后再使用。
 
 ```cpp
-int __stdcall CreateBuffer ( // 为数据开辟空间并传出指针
-  const char data [],       // 数据内容
-  int size,                // 数据大小
-  char** bufPointer        // 用于返回新开辟空间的指针
-) {char* buffer = new char [size+4];  // 开辟一块内存空间保存数据和数据的大小信息
-  *((int*) buffer) = size;           // 新开辟空间的头 4 字节，保存数据的大小信息
-  memcpy (buffer+4, data, size);   // 其余部分用于保存数据
-  *bufPointer = buffer;            // 把新开辟内存空间传给 bufPointer 参数
-  return 0;                        // 函数返回
+#include <cstdint>
+#include <cstring>
+
+extern "C" __declspec(dllexport) int CreateBuffer(
+  const char data[],        // 数据内容
+  int32_t size,             // 数据大小（字节数）
+  uintptr_t* bufPointer     // 传出新开辟空间的指针（指针大小整数）
+) {
+  if (size < 0 || bufPointer == nullptr) return -1;
+  char* buffer = new char[size + sizeof(int32_t)];
+  memcpy(buffer, &size, sizeof(int32_t));  // 头部保存数据的大小信息
+  memcpy(buffer + sizeof(int32_t), data, size);
+  *bufPointer = reinterpret_cast<uintptr_t>(buffer);
+  return 0;
 }
 
-int __stdcall GetBufferData (   // 从数据的地址得到数据内容
-  char* bufPointer,           // 数据地址
-  char* data                  // 用于返回数据内容
-) {int size = *((int*) bufPointer);       // 得到数据的大小
-  memcpy (data, bufPointer+4, size);   // 把数据内容拷贝给调用函数提供的地址
-  return 0;                            // 函数返回
+extern "C" __declspec(dllexport) int GetBufferData(
+  uintptr_t bufPointer,     // 数据地址
+  char* data,               // 用于返回数据内容的缓冲区（调用方提供）
+  int32_t capacity,         // 该缓冲区的容量
+  int32_t* outSize          // 传出实际数据大小
+) {
+  if (bufPointer == 0 || data == nullptr || outSize == nullptr) return -1;
+  const char* buffer = reinterpret_cast<const char*>(bufPointer);
+  int32_t size = 0;
+  memcpy(&size, buffer, sizeof(int32_t));
+  *outSize = size;
+  if (capacity < size) return -2;  // 缓冲区不够，先让调用方按 outSize 重新准备
+  memcpy(data, buffer + sizeof(int32_t), size);
+  return 0;
+}
+
+extern "C" __declspec(dllexport) void DestroyBuffer(
+  uintptr_t bufPointer      // CreateBuffer 传出的指针
+) {
+  delete[] reinterpret_cast<char*>(bufPointer);  // 谁分配，谁释放
 }
 ```
 
-在 LabVIEW 语言中，需要为某段被引用数据创建一个引用时，就利用上述函数，把这段数据保存到 C 语言中开辟的内存空间里。LabVIEW 代码中传递的只是这个数据空间的地址值。后续程序若需要用到被引用数据，可以通过地址值得到数据的内容。
+在 LabVIEW 中，需要为某段被引用数据创建一个引用时，就调用 `CreateBuffer`，把数据保存到 C 语言开辟的内存空间里，VI 之间传递的只是这个指针值（用与地址宽度一致的无符号整数表示，64 位系统上用 U64，32 位系统上用 U32）。需要用到数据时，调用 `GetBufferData` 把内容拷贝回 LabVIEW。程序用完这块内存后，必须调用一次 `DestroyBuffer` 释放它：不释放会泄漏，释放两次或释放后继续使用则会使程序崩溃。所以这个指针的所有权要像队列引用一样管理，最好只由一个模块负责创建和销毁，其它模块只借用。
 
-用一个与地址宽度一致的无符号整数表示引用（64 位系统上用 U64，32 位系统上用 U32），或者用队列表示引用，同样都会有数据不安全的问题。因此，在程序中，同样也可以把这个地址值，强制转换为一个自定义的引用句柄，用自定义的引用句柄来表示这一数据引用：
+用裸整数表示引用容易出错（比如把普通数值误当指针传进去）。因此，在程序中也可以把这个指针值强制转换为一个自定义的引用句柄，用自定义的引用句柄来表示这一数据引用：
 
 ![使用借助 C 语言创建的数据引用](images/image326.png)
 

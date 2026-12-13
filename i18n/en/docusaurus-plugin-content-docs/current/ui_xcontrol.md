@@ -1,5 +1,11 @@
 # XControls
 
+:::warning
+
+First, the conclusion: XControls are no longer recommended in modern LabVIEW development. Their underlying architecture tends to cause editor slowdowns and memory leaks, and their code locking and debugging behavior is poor, making them expensive to maintain. For new projects, prefer the QControl architecture or SubPanel-based modularization. This chapter is mainly for understanding and maintaining existing XControls.
+
+:::
+
 This section will delve into the detailed process of creating an XControl. To facilitate explanation, we will use the chessboard example mentioned in the "[UI Design Cases](ui_cases)" as the primary example, showing how to develop an XControl. When explaining specific features of XControls, we will also introduce other examples.
 
 ## Design
@@ -228,12 +234,14 @@ Initially, it verifies the legality of the placement position. If deemed valid, 
 
 ## Events
 
-Since modern LabVIEW interfaces rely on event-driven architectures, custom controls should be able to fire events. Unfortunately, XControls cannot register custom events directly in the standard Event Structure configuration dialog.
+Since modern LabVIEW interfaces rely on event-driven architectures, custom controls should be able to fire events. Unfortunately, XControls have no native custom event mechanism: there is no "New Event" item when you right-click an XControl in the Project Explorer, and an XControl instance's custom events cannot be selected in the Event Structure's configuration dialog.
 
-To work around this limitation, you must use **User Events**:
-1. Create a User Event in the XControl's **Init** VI and store its refnum in the XControl's State.
+The standard workaround is to use a **User Event**:
+1. Create a User Event in the XControl's **Init** VI (its data type is whatever the host needs to be told, such as the move position) and store its refnum in the XControl's State cluster.
 2. Expose the User Event refnum via a custom read-only property (e.g., *Player Moved Event*).
-3. In the host application, read this property and register the event using **Register For Events** to handle it inside an Event Structure.
+3. In the **Facade** VI, after handling the user's click, fire the event with **Generate User Event** using the refnum stored in State.
+4. In the host application, read the read-only property to get the refnum, then register it dynamically with **Register For Events** wired to the Event Structure's dynamic event terminal, and handle it in the Event Structure.
+5. Destroy the User Event refnum in the **Uninit** VI to avoid leaking it.
 
 The host application block diagram for registering and handling this custom event is shown below:
 

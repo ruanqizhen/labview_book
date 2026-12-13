@@ -36,14 +36,9 @@ This asymmetry—where multiplication is easy but factorization is hard—is the
 
 To use this method, we must first generate large primes. But how can we verify if a large random number is prime without trying to factor it? 
 
-Fortunately, there are highly efficient primality tests. For example, Fermat's Primality Test uses Fermat's Little Theorem: if $p$ is prime and $a$ is not divisible by $p$, then $a^{p-1} \equiv 1 \pmod p$. If a number fails this condition for any base $a$, it is composite. To reduce false positives (known as Fermat pseudoprimes), we test multiple bases. For 64-bit unsigned integers (U64), testing the first five primes ($2, 3, 5, 7, 11$) is mathematically sufficient to guarantee primality.
+Fortunately, there are highly efficient primality tests. Fermat's test, based on Fermat's Little Theorem ($a^{p-1} \equiv 1 \pmod p$ for prime $p$), is not reliable enough: Carmichael numbers (such as 561, 1105, and 1729) are composite yet satisfy the congruence for almost every base $a$, so testing more bases does not expose them. In practice, primality is tested with the Miller-Rabin test, which applies a stronger condition over several bases. For 64-bit integers the bases do not need to be chosen at random: testing the fixed base set [2, 325, 9375, 28178, 450775, 9780504, 1795265022] is deterministic for every $n < 2^{64}$ — if all bases pass, $n$ is certainly prime; if any fails, $n$ is certainly composite.
 
-To prevent arithmetic overflow when calculating $a^{p-1}$ for large numbers, we must use modular exponentiation rather than direct exponentiation.
-
-We can write a program based on Fermat's Little Theorem. To compute $a^{p-1} \pmod p$, we use the modular exponentiation algorithm rather than direct exponentiation to avoid number overflow.
-
-> [!NOTE]
-> The Python code below implements modular exponentiation, which is commonly used in Fermat primality testing. Although sometimes referred to as Montgomery multiplication, Montgomery reduction is actually a lower-level hardware optimization for fast multiplication under a modulus, whereas the algorithm here is standard modular exponentiation.
+We also cannot compute $a^{p-1}$ directly, since it overflows U64 for large $p$. Only the remainder modulo $p$ matters, so we use modular exponentiation: break the power into multiplications and reduce modulo $p$ at each step. The Python code below does exactly that. (Montgomery reduction is a different technique for speeding up modular multiplication; it is not used here.)
 
 ```python
 def mod_pow(base, exponent, modulus):
@@ -56,18 +51,34 @@ def mod_pow(base, exponent, modulus):
         exponent //= 2
     return result
 
-def is_prime_fermat(n):
-    if n < 2: 
+def is_prime(n):
+    # Deterministic Miller-Rabin test, valid for n < 2^64
+    if n < 2:
         return False
-    if n == 2 or n == 3: 
-        return True
-    # For robust production applications, the Miller-Rabin primality test is recommended.
-    # The Fermat primality test shown here is a simplified demonstration.
-    for a in [2, 3, 5, 7, 11]: 
-        if mod_pow(a, n-1, n) != 1:
+    for p in [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37]:
+        if n % p == 0:
+            return n == p
+    d = n - 1
+    s = 0
+    while d % 2 == 0:
+        d //= 2
+        s += 1
+    for a in [2, 325, 9375, 28178, 450775, 9780504, 1795265022]:
+        if a % n == 0:
+            continue
+        x = mod_pow(a, d, n)
+        if x == 1 or x == n - 1:
+            continue
+        for _ in range(s - 1):
+            x = (x * x) % n
+            if x == n - 1:
+                break
+        else:
             return False
     return True
 ```
+
+Porting this to LabVIEW needs extra care: each multiplication in the modular exponentiation multiplies two numbers smaller than $p$, and when $p$ approaches the U64 limit the product overflows U64. Python integers grow arbitrarily large, so the code above has no such problem; in LabVIEW the modular multiplication needs a wider intermediate (for example split multiplication, or an external library) rather than a plain U64 multiply. The LabVIEW program below shows the basic structure of modular exponentiation and can be used directly for smaller numeric ranges:
 
 The corresponding LabVIEW implementation is shown below:
 
@@ -125,7 +136,7 @@ A 2D array represents data in rows and columns:
 
 In memory, a 2D array is stored in a contiguous block row by row (row-major order). Because each row has exactly $m$ elements, finding the element at row $i$, column $j$ is fast: `address = start_address + (m * i + j) * element_size`.
 
-For variable-length datatypes (like strings or clusters), LabVIEW stores an array of *pointers* (references) to the actual data. Since the pointers are uniform in size (typically 4 or 8 bytes), the array can still be indexed in $O(1)$ time, while the actual string data is allocated elsewhere in memory. See [Flattening Data to Strings](data_string#flattening-to-string) for details.
+For variable-length datatypes (like strings or clusters), LabVIEW stores an array of *pointers* (references) to the actual data. Since the pointers are uniform in size (pointer-sized: 8 bytes in 64-bit LabVIEW, 4 bytes in 32-bit), the array can still be indexed in $O(1)$ time, while the actual string data is allocated elsewhere in memory. See [Flattening Data to Strings](data_string#flattening-to-string) for details.
 
 
 ### Sorting

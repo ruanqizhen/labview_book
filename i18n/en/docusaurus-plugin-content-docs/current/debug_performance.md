@@ -10,9 +10,11 @@ For programs already in development, the **Profile Performance and Memory** tool
 
 Here is a brief guide to using the tool: Before running the program, click the **Start** button on the tool's interface to begin monitoring all VIs in memory. After the program concludes, click the **Snapshot** button to sort and display each subVI by **VI Time** in descending order, highlighting which subVIs consumed the most CPU time. These are the primary candidates for optimization.
 
+Pay attention to three columns: **VI Time** is the time spent in the VI's own code only, excluding its subVIs; **SubVIs Time** includes only the time spent in the subVIs it calls (and below), excluding the VI itself; **Total Time** is the sum, VI Time + SubVIs Time. A high VI Time points at the VI's own algorithm, while a high SubVIs Time with a low VI Time means the bottleneck is in a lower-level subVI.
+
 A subVI’s significant CPU time might indicate complex internal computations, necessitating a closer look and possible optimization of its algorithm. More often, however, it suggests the subVI is executed too frequently. In such cases, reevaluating the program's structure to reduce the execution frequency of these VIs is beneficial—whether by moving them out of loops or by refactoring the code to isolate parts that do not require repeated execution.
 
-Not all issues related to execution efficiency will be visible in the Performance and Memory tool. It only tracks CPU time consumed by VIs. Inefficiencies due to unnecessary delays or blocking operations (such as slow I/O operations or network data transfers) will not be reflected. Similarly, significant CPU-consuming operations not directly associated with VIs, such as thread switching or memory allocation overhead, will not be captured. To analyze the execution times of these program segments, alternative methods must be employed.
+Not all issues related to execution efficiency will be visible in the Performance and Memory tool. It only tracks CPU time consumed by VIs. Inefficiencies due to unnecessary delays or blocking operations (such as slow I/O operations or network data transfers) will not be reflected. Similarly, significant CPU-consuming operations not directly associated with VIs, such as thread switching or memory allocation overhead, will not be captured. To analyze the execution times of these program segments, alternative methods must be employed. The performance tools divide the work roughly as follows: **Profile Performance and Memory** totals CPU time and memory per VI, answering "which VI is slowest"; **Show Buffer Allocations** (**Tools -> Profile -> Show Buffer Allocations**) marks where memory allocations occur on the block diagram, answering "where is data being copied"; and the **Desktop Execution Trace Toolkit (DETT)** records VI and thread execution events, memory allocations, and reference leaks, answering "what actually happened at runtime" — but DETT is Windows-only.
 
 
 ## Measuring Code Execution Time
@@ -39,7 +41,7 @@ Understanding common sources of inefficiency can help you write better code and 
 
 ## Reading and Writing to Peripherals and Files
 
-Compared to the processing and memory speed of a computer's CPU, the data handling and transmission speeds of peripheral devices (such as GPIB, serial ports, or network cards) are orders of magnitude slower. For example, a GPIB bus has a maximum transfer rate of only 1 MB/s, which is significantly slower than memory bandwidth. In test and measurement applications, the bottleneck causing system inefficiency is almost always these I/O operations; the program spends most of its execution time waiting for external hardware responses.
+Compared to the processing and memory speed of a computer's CPU, the data handling and transmission speeds of peripheral devices (such as GPIB, serial ports, or network cards) are orders of magnitude slower. For example, a GPIB bus transfers at roughly 1 MB/s (higher with HS488 high-speed handshaking), which is significantly slower than memory bandwidth. In test and measurement applications, the bottleneck causing system inefficiency is almost always these I/O operations; the program spends most of its execution time waiting for external hardware responses.
 
 While you cannot increase the speed of the hardware itself, you can mitigate this bottleneck:
 1. **Parallel Execution**: Perform intensive data processing and UI updates in parallel threads (e.g., using a Producer/Consumer design pattern) while the I/O thread is waiting for the device.
@@ -86,7 +88,7 @@ Code inside loops must be designed with extra caution. A minor inefficiency that
 
 ![Reading and writing to local or global variables inside loops](../../../../docs/images/image528.png)
 
-Reading and writing variables in LabVIEW involves thread synchronizations and data copies, which are slow. Use shift registers to pass data between iterations, and write the final value to the variable only after the loop completes:
+Reading and writing variables in LabVIEW involves synchronization and data copies, which are slow. Use shift registers to pass data between iterations — the compiler can usually reuse the same buffer across iterations — and write the final value to the variable only after the loop completes:
 
 ![Optimizing by moving local or global variable operations outside the loop](../../../../docs/images/image529.png)
 
@@ -95,7 +97,7 @@ Reading and writing variables in LabVIEW involves thread synchronizations and da
 
 By default, a VI contains not only compiled execution code but also debug information (such as data structure mapping and execution tracking points). 
 
-When a VI is compiled into an executable (EXE) or a dynamic link library (DLL), LabVIEW automatically strips this debug information. However, if VIs are distributed as source code to run within the LabVIEW development environment, this debug information is active. If the end-user does not need to debug these VIs, you can disable debugging in the VI Properties (see [VI Properties](debug_ide#vi-properties)). Disabling debugging removes the debug information, potentially reducing memory footprint and CPU overhead by up to 50%.
+When an executable (EXE) or shared library (DLL) is built with default settings, LabVIEW strips this debug information. Removing it only slightly reduces CPU time and memory use; it will not produce an order-of-magnitude speedup, so do not count on it to fix a performance problem. Keep **Allow debugging** enabled in source VIs, and turn debugging off in the Application Builder build specification when building for distribution. Conversely, if you need to debug a built application, enable **Enable debugging** in the build specification to produce a debuggable executable and connect to it with remote debugging.
 
 
 ## Multithreading and Memory Usage

@@ -114,6 +114,8 @@ To ensure strict data safety, LabVIEW's default execution model is **Pass-by-Val
 
 ### Pass-by-Value vs. Pass-by-Reference
 
+First, a clarification about text languages, since this is often misstated. C++ passes by value by default: the parameter is a copy inside the function, and that includes arrays, strings, structs, and class objects; only parameters explicitly declared as references (`&`) or pointers are passed by reference. Java and C# also pass by value: primitives pass the value itself, and object types pass a copy of the reference value — the copy points to the same object, so modifying the object's contents is visible to the caller, but reassigning the parameter to another object is not; C# additionally offers `ref`/`out` for true pass-by-reference.
+
 Passing data by value ensures safety, but copying large datasets (like a 10 million element array) consumes significant memory and CPU cycles. In text-based languages, you use pointers or references to pass memory addresses without copying the data, but this requires manual concurrency control.
 
 To balance safety and performance, the LabVIEW compiler does not always duplicate data when a wire branches. It performs **In-place Optimization (buffer allocation optimization)**. If the compiler determines that a node reads data but does not modify it, or if it can safely reuse the input memory buffer for the output (e.g., modifying an array element in-place), it avoids creating a copy:
@@ -121,7 +123,7 @@ To balance safety and performance, the LabVIEW compiler does not always duplicat
 - **Input/Output Type Mismatch**: Nodes like *Index Array* accept an array but output an element. Because the types differ, LabVIEW must allocate new memory for the output element.
 - **In-Place Execution**: For nodes with matching input/output types (like *Add*), the compiler attempts to overwrite the input buffer directly (in-place operation) if it knows the input data is not needed elsewhere.
 
-For example, if a large array wire branches to both an *Index Array* node and an *Add* node, the compiler optimizes execution order: it runs the *Index Array* node first (which only reads the buffer), and then runs the *Add* node, which can then safely overwrite the original buffer. This prevents data copying.
+For example, if a large array wire branches to both an *Index Array* node and an *Add* node, could the *Index Array* node read data that the *Add* node has already modified in place? No. Dataflow semantics guarantee that every branch sees the original value at the fork: the compiler either schedules the read before the in-place modification or copies the buffer for one branch, so the result is exactly as if each branch had its own copy. There is no race condition here, and no need to force serialization with an error cluster or sequence structure — that would only give up parallelism for nothing. Buffer reuse happens only where it preserves dataflow semantics.
 
 For scenarios where you must share a single resource (like a hardware session or global configuration) across threads without copying, LabVIEW provides **Refnums (Reference Numbers)** (such as VISA, File, or Queue Refnums) and **Data Value References (DVRs)**. Wiring a refnum passes only the pointer value, ensuring that the underlying resource is accessed by reference.
 
@@ -162,12 +164,14 @@ When enabled:
 - The `.vi` file stores *only* the G source code and UI layout.
 - The compiled binary executable code is moved to a centralized object cache on the local PC (located in the user directory under `LabVIEW Data\VIObjCache\`).
 
-**Best Practice**: Always enable **Separate Compiled Code** for all files in a professional project. This keeps Git diffs clean (since changing the environment or bitness only modifies the local obj cache, not the `.vi` source file) and minimizes merge conflicts.
+**Best Practice**: Always enable **Separate Compiled Code** for all files in a professional project. This keeps Git diffs clean (since changing the environment or bitness only modifies the local obj cache, not the `.vi` source file) and minimizes merge conflicts. Note that a source-only VI must be recompiled by the LabVIEW development environment when opened; the LabVIEW Run-Time Engine cannot run it directly. Separate compiled code is for development and source control — for delivery, build an executable with Application Builder or save VIs with their compiled code included.
 
 
 ## Compiler Optimizations and SubVI Inlining
 
 While modularizing code into SubVIs improves maintainability, calling a SubVI introduces minor thread and boundary overhead. However, the largest performance cost of modularity is that **the LabVIEW compiler optimizes code VIs individually**. 
+
+Briefly, the modern LabVIEW compilation pipeline first compiles the block diagram to DFIR (Data Flow Intermediate Representation), where scheduling, memory allocation, and inlining optimizations happen, and then generates machine code through an LLVM backend.
 
 Standard compiler optimization techniques include:
 - **Dead Code Elimination**: Removing unreachable cases or code paths.
@@ -185,6 +189,8 @@ When compiled, LabVIEW copies the SubVI's Block Diagram directly into the caller
 
 > [!NOTE]
 > An inlined SubVI must be configured as **Reentrant** (preallocated clone) because its code is copied to each call site, and debugging/automatic error handling must be disabled.
+>
+> Inlining is not always a win. Good candidates are small VIs, VIs called frequently inside hot loops, and VIs called from only one place (a single call site means no code bloat, and the compiler can optimize across the former subVI boundary, especially when inputs are constants). A large VI called from many places should generally not be inlined: a copy of its code is inserted at every call site, bloating the program, using more memory, and slowing compilation.
 >
 > ![](../../../../docs/images_2/image4.png)
 

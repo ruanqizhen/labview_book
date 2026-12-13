@@ -8,7 +8,7 @@ You might be comfortable creating subVIs, even those that support multiple datat
 
 This is possible using LabVIEW's undocumented **XNode** technology.
 
-Like XControls, XNodes are G-coded libraries that define custom editor behaviors. While XControls let you build custom front panel widgets, XNodes let you build custom block diagram nodes. Although National Instruments (NI) uses XNodes extensively to build built-in features (like the *Error Ring*, *Timed Loop*, or *Match Regular Expression* node), XNodes have never been officially released to the public. However, all the files and hooks required to develop XNodes are installed with LabVIEW. With some configuration tweaks, you can unlock this powerful macro toolkit.
+Like XControls, XNodes are G-coded libraries that define custom editor behaviors. While XControls let you build custom front panel widgets, XNodes let you build custom block diagram nodes. Although National Instruments (NI) uses XNodes extensively to build built-in features (like the *Error Ring*, *Timed Loop*, or *Match Regular Expression* node), XNodes have never been officially released to the public, and NI (now Emerson's Test & Measurement division, following Emerson's 2023 acquisition of NI) offers no official external route to them. The files and hooks required to develop XNodes are installed with LabVIEW and can be switched on with configuration tweaks, but this is an undocumented internal feature and is unsupported. LabVIEW NXG, once expected to be the next generation, has been discontinued (final release 5.1 in 2021, support ended 2022-07-15), so no official XNode support will come from that line either.
 
 
 ### Enabling XNode Development
@@ -29,7 +29,7 @@ To enable XNode creation on Windows:
    ```
 3. Restart LabVIEW.
 
-XNode development on Windows may require a special license. As an alternative, you can develop on Linux (which is what I did), or use third-party community tools such as XNode Editor to manage and package XNode files.
+There is no official way to enable XNode development on Windows: NI does not issue certificates or licenses for it to external users, and there is no supported activation method. Third-party tools that unlock XNode features by bypassing LabVIEW's license manager carry compliance risks; this book does not recommend or describe them. The settings above merely turn on LabVIEW's built-in debugging and inspection aids for studying existing XNodes.
 
 #### On Linux Systems
 
@@ -256,7 +256,7 @@ Now, if we wire a non-cluster to our node, the wire breaks, and the face frowns.
 
 Now, let's implement the node's core execution behavior. The execution block diagram is compiled dynamically using the **GenerateCode** Ability.
 
-Unlike a standard VI where you write the runtime code directly, in an XNode you write **meta-code (scripting code)**. When the caller VI is saved or compiled, G executes `GenerateCode.vi`, which runs scripting routines to assemble the block diagram of a hidden temporary subVI.
+Unlike a standard VI where you write the runtime code directly, in an XNode you write **meta-code (scripting code)**. When the caller VI is saved or compiled, G executes `GenerateCode.vi`, which runs scripting routines to assemble the block diagram of a hidden temporary subVI. Note that generated code is not the same as inlining: it does not go through the inlined-subVI mechanism or its restrictions; it is ordinary G code, and its performance depends on the code that is generated.
 
 Our node's runtime execution logic is conceptually equivalent to unbundling a cluster and rebundling it in reverse order:
 
