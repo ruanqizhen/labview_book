@@ -55,13 +55,15 @@ Instead of manually wiring 64 control references, we can build the array dynamic
 
 ![Obtaining References to All Controls](../../../../docs/images/image640.png "Obtaining References to All Controls")
 
-This code uses a SubVI named `Get Control.vi` to fetch a control reference by its name. This VI is a built-in LabVIEW utility located at `[LabVIEW]\resource\importtools\Common\VI Scripting\VI\Front Panel\Method\Get Control.vi`.
+The core of this code is "find a control reference by name", and it should be implemented with public API: take the front panel's `Controls[]` array of control references from the VI reference, loop over it reading each control's **Label.Text** property, and collect the references whose labels match. Wrap that logic in your own SubVI (call it `Get Control.vi` if you like) with the interface shown above.
+
+Do not call undocumented internal VIs from the LabVIEW installation to do this: those files are implementation details of NI's internal tools, with no documentation and no compatibility promise, and an upgrade may rename them, change their interface, or remove them. Reading them for ideas is fine; depending on them is not. Also recognize that lookup by label is inherently fragile: renaming a label, duplicating a name, or moving a control into a container such as a tab control or cluster breaks or misdirects the search. It is justified only when controls are numerous and systematically named; with a handful of controls, creating explicit references and wiring them through is the robust approach.
 
 The resulting `chess array` output is an 8x8 array of control references. During gameplay, updating a piece simply requires indexing this array to obtain the target control's reference.
 
 In modular designs, you often need to pass multiple control references to a SubVI. A clean way to do this is to bundle the references into a cluster at startup and pass the cluster to the SubVI. This reduces the number of wires crossing the diagram.
 
-However, a downside to this approach is that any layout change (adding or removing controls) requires updating the cluster definition, which propagates changes to all SubVIs using that cluster. To avoid this, you can pass only the main VI's reference to the SubVI, and use the `Get Control.vi` method inside the SubVI to fetch controls dynamically by name.
+However, a downside to this approach is that any layout change (adding or removing controls) requires updating the cluster definition, which propagates changes to all SubVIs using that cluster. To avoid this, you can pass only the main VI's reference to the SubVI, and fetch controls dynamically by name inside the SubVI using the public `Controls[]` traversal plus label comparison described above. The price is the fragility already noted — the label becomes the interface, so renaming a label is an interface change and must be managed as a team convention.
 
 ### Adding Decorations and Background Images
 
@@ -81,7 +83,7 @@ When imported, the image might sit on the top layer, obscuring the pieces. Use t
 
 ![Interface with Professionally Made Chessboard Background Image](../../../../docs/images/image643.png "Interface with Professionally Made Chessboard Background Image")
 
-To achieve transparent backgrounds or drop shadows for irregular controls, use image formats that support alpha transparency, such as PNG or GIF. The VI below shows two panels with custom drop shadows created using transparent PNGs:
+To achieve transparent backgrounds or drop shadows for irregular controls, use an image format that supports transparency — PNG first, since it supports per-pixel alpha; GIF supports a transparent color but has a limited palette and is rarely the right choice for new artwork. This concerns pasting or dragging an image onto the front panel; the formats accepted there are not identical to those the picture functions can read from file at runtime, as explained below, so do not conflate the two paths. The VI below shows two panels with custom drop shadows created using transparent PNGs:
 
 ![Adding Irregularly Shaped Images to the Interface](../../../../docs/images/image644.png "Adding Irregularly Shaped Images to the Interface")
 
@@ -167,7 +169,7 @@ To build our Reversi board using a Picture Control, we draw the chessboard image
 ![Displaying an image file on a Picture Control](../../../../docs/images/image657.png "Displaying an image file on a Picture Control")
 
 > [!NOTE]
-> LabVIEW natively supports BMP, JPEG, and PNG image formats. Other formats (like GIF or TIFF) must be converted externally before loading.
+> Note the distinction between operations: reading an image file at runtime with the Graphics Formats functions supports only BMP, JPEG, and PNG; other formats (such as GIF or TIFF) must be converted externally first — convert to PNG to keep transparency. Pasting an image onto the front panel or importing one into a Picture Ring follows different paths and may accept different formats. When in doubt, standardize on PNG, which works for pasting, importing, and runtime loading alike.
 
 When executed, the chessboard image is rendered on the control:
 
@@ -208,7 +210,7 @@ To create an irregular interface, place your custom-shaped graphic on the Front 
 This program calls three Windows API functions: `GetWindowLong`, `SetWindowLong`, and `SetLayeredWindowAttributes`. 
 
 > [!TIP]
-> On modern 64-bit operating systems running 64-bit LabVIEW, you should call the 64-bit compatible `GetWindowLongPtr` and `SetWindowLongPtr` API functions instead of the older 32-bit `GetWindowLong` and `SetWindowLong` functions to prevent crashes.
+> On modern 64-bit operating systems running 64-bit LabVIEW, you must call the pointer-sized `GetWindowLongPtr` and `SetWindowLongPtr` API functions instead of the older `GetWindowLong` and `SetWindowLong`, configuring the Call Library Function Node parameters as pointer-sized integers; the old functions truncate the window handle and can crash LabVIEW. Also mind DPI awareness and Windows version differences: handle values, coordinates, and the transparent region all interact with system DPI scaling, so a shaped window tuned at 100% scaling can misalign or blur at 150%, and layered-window/color-key details vary between Windows versions. If you take this route, test on the target machines' scaling and OS versions, not only on your development machine.
 
 Additionally, you should configure the VI Properties to hide the title bar, menu bar, and scrollbars:
 
@@ -224,7 +226,7 @@ At runtime, the gray background becomes completely transparent, leaving only the
 
 ## Animation
 
-To implement simple animations (like moving, rotating, or scaling elements), you can update the control's position/size properties dynamically or draw sequential frames.
+For complex animation, call a shared library — OpenGL for 3D, for example. Do not consider the Flash animation that old material often mentions: Flash support ended at the end of 2020, so using it is both unsafe and unmaintainable; it belongs in old programs as a historical note, not in new designs as an option. For simple animations (like moving, rotating, or scaling elements), you can update the control's position/size properties dynamically or draw sequential frames.
 
 For example, to simulate a rolling wheel:
 1. Create a series of images depicting the wheel at different rotation angles.
@@ -238,4 +240,4 @@ For example, to simulate a rolling wheel:
 
 Combined with window transparency, this creates the effect of a wheel rolling across the desktop:
 
-![Effect of the Wheel Rolling on the Screen](../../../../docs/images/image669.png "Effect of the Wheel Rolling on the Screen")
+![Effect of the Wheel Rolling on the Screen](../../../../docs/images/image669.png "Effect of the Wheel Rolling on the Screen")

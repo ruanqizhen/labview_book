@@ -86,6 +86,8 @@ However, using Subpanels introduces some development trade-offs:
 
 ## XControls
 
+The warning comes first, before the features: an XControl runs its own code at edit time, and a non-trivial one can visibly slow down the IDE; a locked or misbehaving XControl is hard to modify; debugging means watching the host VI and the XControl internals at once; and version mismatches cause deployment trouble. For these reasons the community has largely abandoned XControls in new projects, and the modern composition approaches at the end of this chapter (subpanel modules, DQMH modules with UIs, AF UI actors, QControls) can usually replace them. This section remains mainly so you can read and maintain old programs; for new work, skip to the end of the chapter.
+
 In large-scale applications, you often need to reuse complex UI modules across different projects. For example, you might need a reusable component that allows users to add, remove, and manage file paths:
 
 ![Interface Component for Adding and Managing a Group of Paths](../../../../docs/images/image747.png "Interface Component for Adding and Managing a Group of Paths")
@@ -104,7 +106,7 @@ While LabVIEW's **Custom Controls** (.ctl) allow you to customize the visual app
 To solve this, LabVIEW provides **XControls**. An XControl encapsulates the Front Panel interface, local data state, properties, methods, and event handling logic into a single reusable component. Once created, an XControl appears in the Controls Palette and can be dragged, dropped, and wired like a native LabVIEW control. 
 
 > [!NOTE]
-> XControls are an advanced LabVIEW feature. While they provide powerful encapsulation, they have a steep learning curve and are largely succeeded by **Object-Oriented UI** techniques or **QControl** toolkits in modern LabVIEW development.
+> As warned at the start of this section, XControls are best treated as legacy technology: powerful encapsulation, but with IDE, locking, debugging, and deployment costs that modern composition approaches avoid.
 
 ## Multiple Interface Styles for a Single Core Functionality
 
@@ -170,4 +172,20 @@ Here:
 > [!IMPORTANT]
 > This approach requires that corresponding controls across all Interface VIs share identical label names (e.g., `Random Button` and `Result Indicator`) so that `Main.vi` can locate them programmatically.
 
-This approach is highly clean because the Interface VIs are completely passive templates. You can also implement this by placing a **Subpanel** in `Main.vi` and loading the Interface VIs into it, treating the Interface VIs as interchangeable skin plugins.
+This approach is highly clean because the Interface VIs are completely passive templates. You can also implement this by placing a **Subpanel** in `Main.vi` and loading the Interface VIs into it, treating the Interface VIs as interchangeable skin plugins.
+
+## Modern Composition Approaches
+
+Seen through today's frameworks, the mainstream way to divide a UI into modules is the following combination:
+
+- **Subpanel hosting module VIs**: the plugin structure from earlier in this chapter still holds — the main frame owns navigation and shared areas, functional page VIs rotate through the subpanel. Add one discipline: page VIs and the main frame exchange commands and state only through queue messages or user events, never by reading and writing each other's controls. A page being swapped out must exit cleanly (stop its loop, unregister events, release references), or a few page changes will leave zombie loops behind.
+- **DQMH module with a UI**: each function is a DQMH module; a module with a front panel translates UI actions into Requests to itself and Broadcasts state changes to the main interface, which displays the module's panel in a subpanel. Module boundaries, message protocol, and shutdown order follow framework conventions, so in team development each person can own a module.
+- **AF UI actor**: the UI actor only displays and collects actions while the business actor tree runs in the background. The UI actor launches the business actors, refreshes the display from state messages, and sends user actions as messages. The whole interface can be replaced — another language, another layout — without touching business code, at the cost of a message class count that grows with the feature set.
+- **QControls**: when the reuse unit is as small as a control group (a numeric input with unit conversion, a path-picker group), community approaches such as QControls encapsulate the controls, events, and behavior in a class. That is far lighter than an XControl and does not intrude into the IDE; check version compatibility and manage the dependency with the project.
+- **MVC/MVP in practice**: whichever carrier you choose, divide responsibilities along MVC/MVP lines. The View only reports what the user did and displays state sent by the Model; the Model owns data and business rules and references no controls; the Controller/Presenter translates messages between them. A simple test of a clean split: delete the View and replace it, and the Model needs no changes; swap the Model for simulated data, and the View still demos. If either fails, UI and business logic are still entangled.
+
+XControls have no place in this combination, deliberately: their encapsulation is covered by the approaches above, while their costs — IDE sluggishness, locking, debugging and deployment traps — are uniquely theirs. Do not use them in new projects. When you meet one in an old project, assess the maintenance cost first, then decide whether to keep it or gradually replace it with subpanel modules or QControls.
+
+## Evolving Toward MVC
+
+The "one function, several interfaces" requirement above is the classic MVC (Model-View-Controller) / MVP pattern. In a large LabVIEW project, the mature form runs the interface VI (View) and the function VI (Model/Controller) as independent parallel loops rather than nested calls: the View only captures clicks and sends abstract commands (such as "generate a random number") to the function VI over a queue or user event, handling no logic itself; the function VI receives commands in a background loop, runs the algorithm, and sends an "update the display" event back. With that decoupling, interface VIs can be discarded and replaced freely while the function VI does not change a single wire.

@@ -125,7 +125,7 @@ Define your custom codes and descriptions, then save the file.
 
 > [!WARNING]
 > By default, LabVIEW suggests saving these files to the protected system directories `[LabVIEW]\user.lib\errors\` or `[LabVIEW]\resource\errors\`. On modern versions of Windows (Windows 10/11), writing to these folders requires administrator permissions. 
-> If you encounter permission errors, save the file to your documents directory first, then copy it into the `user.lib\errors` directory using an administrator-elevated file explorer command, or save it to the public directory `C:\ProgramData\National Instruments\LabVIEW [Version]\errors\`.
+> If your account cannot write there, save the file to your documents directory first, then copy it into the target directory with administrator rights. The exact location for custom error files varies with LabVIEW version and operating system — do not guess a path from memory. Follow the current LabVIEW help topic on custom error codes, and confirm the destination shown in the editor's save dialog before saving.
 
 ![Saving Error Codes and Messages](../../../../docs/images_2/z325.png "Saving Error Codes and Messages")
 
@@ -136,7 +136,7 @@ After restarting LabVIEW, your custom error codes will be integrated into the en
 
 While you want to avoid pop-up dialogs during execution, you must inform users of unhandled exceptions when the program terminates.
 
-LabVIEW provides two VIs for this: **Simple Error Handler.vi** and **General Error Handler.vi**. The Simple Error Handler is sufficient for most applications, offering basic dialog boxes. The General Error Handler offers advanced features, such as filtering specific errors or appending custom descriptions.
+LabVIEW provides two VIs for this: **Simple Error Handler.vi** and **General Error Handler.vi**. For a simple desktop utility, the Simple Error Handler is sufficient, offering basic dialog boxes. But a dialog only suits a desktop program with someone sitting in front of it: services, real-time (RT) targets, and headless programs have nobody to click the dialog, so errors there belong in a log, handled by the architecture-level strategy below — a pop-up would simply hang the program. The General Error Handler offers advanced features, such as filtering specific errors or appending custom descriptions.
 
 Wiring the **Simple Error Handler** at the end of your program ensures any unhandled error is displayed before exit:
 
@@ -184,6 +184,20 @@ In loops, error propagation requires careful design:
 
 *Note: Ensure the error from `Initialize Test.vi` is also wired to the merge node, so initialization errors are not lost if the loop runs zero times.*
 
+
+## Architecture-Level Error Handling: Logging, Propagation, and Retries
+
+The mechanisms above handle errors inside a single VI. Once a program consists of several loops and modules, other questions appear: where are errors recorded, who decides whether to continue or shut down, and should a failed operation be retried?
+
+**Log first, then decide.** In a large program the default action should not be a dialog box but a log entry: timestamp, module name, the operation in progress, error code and original message, plus key parameters when useful (redact secrets — never log passwords or tokens). Give the log severity levels (info/warning/error) and rotation or a size cap, or a long-running program will eventually fill the disk. In real-time or high-rate loops, do not write files synchronously; send log messages to a dedicated logging loop or module. Centralized handling means exactly one place in the program decides how an error is presented and whether to shut down. Modules only report errors truthfully; a dialog popped from a low-level VI blocks the loop that called it and can hang an unattended program indefinitely.
+
+**Separate recoverable from fatal.** Recoverable errors are expected failures: an instrument temporarily not responding, a file in use, a network glitch. Handle them by retrying, degrading gracefully, or asking the user to adjust a parameter. Fatal errors mean program state can no longer be trusted: corrupt configuration, failed hardware initialization, a broken internal invariant. Continuing only produces wrong results; save context, release resources, and shut down in an orderly way. The criterion is not the error code but the question: after this error, is the rest of the program's data still trustworthy?
+
+**Retries need limits and backoff.** Retry only transient failures (timeouts, busy, connection refused), never parameter or permission errors — those just repeat the same failure. Cap the number of attempts, space them out with increasing delays (backoff), and set an overall timeout. The retried operation must be idempotent, or you must first confirm whether the previous attempt actually executed: if a command was sent to an instrument but no reply came back, blindly resending may make the instrument execute it twice.
+
+**Carry call-chain context.** The error cluster's source string is the natural carrier: each layer prepends its own operation name (for example, "Open config file -> Parse line 3") without overwriting the original code and message. Whoever reads the log months later — often yourself — needs to know which module failed, doing what, with which parameters, not just a bare error code.
+
+**Error propagation in frameworks.** With DQMH, errors inside a module should converge on that module's own error handling: a failed Request must report its result back to the requester, state changes (such as an instrument dropping offline) go out as Broadcasts to interested modules, and dialogs still do not belong deep inside a module. With the Actor Framework, an error inside an actor propagates up the actor tree to its parent, which decides whether to restart the child, notify the user, or shut down the whole tree in order — children stop and release resources first, then the parent, so no actor is left sending messages to a destroyed queue. The common principle: every error has a definite destination and a definite decision-maker, instead of being scattered across loops.
 
 ## Practice Exercise
 

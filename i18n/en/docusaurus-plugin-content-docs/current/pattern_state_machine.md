@@ -125,6 +125,26 @@ The **Calculate** state pops the operator and the top two operands from the data
 
 ![Calculating](../../../../docs/images_2/z157.png "Calculating")
 
+## Choosing a Framework: From State Machines to DQMH and the Actor Framework
+
+The earlier sections cover how to organize states inside a single loop. As a program grows, the question changes: how do multiple loops and modules communicate, who starts and stops whom, and where do errors go? At that point you are choosing a framework, not a state machine style. The options below run from smallest to largest; each builds on the concepts of the previous one, so there is no need to jump straight to the top.
+
+1. **Enum state machine**: one While Loop plus a Case Structure, with the state carried in an enum shift register. Good for single-task programs with a fixed flow, such as a sequential instrument test or a file-processing utility. There is no inter-loop communication, and debugging means watching the shift register.
+2. **Producer/Consumer**: the UI or acquisition loop only enqueues data or commands; another loop dequeues and processes them. Use it when the UI must not freeze during slow work, or when acquisition and processing run at different rates. Bound the queue and decide what happens when it fills (drop, block, or alarm); an unbounded queue only postpones the problem until memory runs out.
+3. **NI QMH template**: the Queued Message Handler template that ships with LabVIEW. It formalizes Producer/Consumer: an event loop translates UI actions into messages, and a message-handling loop executes them one by one in a Case Structure. It suits medium-sized desktop applications maintained by one person or a small team. It is a template, not a library — the generated code is yours to modify, and yours to maintain.
+4. **DQMH**: Delacor's DQMH (now maintained by the DQMH Consortium; version 7.1.2 as of February 2026, distributed via VIPM) turns each function into an independent module on top of QMH. A module has its own message-handling and event-handling loops and exposes only two kinds of events: Requests (others asking it to do something) and Broadcasts (it announcing that something happened). Modules can be singletons or cloneable (for example, controlling several instruments of the same model). DQMH fits multi-module systems, team development, and modules reused across projects. The cost is learning its module structure and naming conventions, and pinning the DQMH version with your code.
+5. **Actor Framework (AF)**: ships with LabVIEW and is now open source (ni/actor-framework). Each actor is a class with its own message queue and running loop; actors communicate only through message classes. The launcher is the parent actor, the launched are its children, forming an actor tree along which shutdown and errors propagate. AF fits large applications with many modules, deep hierarchies, and subsystems created and destroyed dynamically. The cost is the steepest object-oriented learning curve: message classes, dynamic dispatch, and nested actor lifetimes must be understood first, and debugging means following message chains rather than a single wire.
+
+| Option | Suitable scale | Learning cost | Team work | Main trade-off |
+| ------ | -------------- | ------------- | --------- | -------------- |
+| Enum state machine | Single VI, small tools | Low; this chapter suffices | Best for one maintainer | Branches multiply; UI and work block each other |
+| Producer/Consumer | Two loops, small-to-medium apps | Low to medium; queues and backpressure | Two people can split by loop | Queue protocol and shutdown order are yours to define |
+| NI QMH template | Medium desktop apps | Medium; adapt the template | The message enum is a shared contract | Template code is self-maintained; weak cross-module reuse |
+| DQMH | Multi-module systems | Medium to high; module conventions | Clear module boundaries, parallel development | VIPM distribution and version management; heavy for small projects |
+| Actor Framework | Large, deeply nested systems | High; LVOOP first | Interfaces are message classes; scales to large teams | Many classes; debugging follows message chains |
+
+Three pieces of advice. First, start with the smallest option that suffices: an enum state machine for a single task, Producer/Consumer when the UI starts to freeze, DQMH or AF only when modules begin to tangle. Bringing AF into a small utility costs more maintenance than the utility itself. Second, choose by team, not by fashion: if the team already knows DQMH, do not mix AF into the same project, and vice versa — their shutdown and error-handling conventions differ, and the seams are where things get dropped. Third, a framework handles communication between modules; it does not replace design inside a module. Inside a DQMH module or an AF actor, a complex flow can still be an enum state machine from this chapter.
+
 ## Practice Exercise
 
 * Create a VI that simulates a traffic light controller using a state machine. The front panel should feature three indicators: Red, Yellow, and Green. The controller should loop through the following sequence:

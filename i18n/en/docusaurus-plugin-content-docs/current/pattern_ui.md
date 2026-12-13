@@ -249,7 +249,7 @@ The block diagram of the **Init Events.vi** SubVI is shown below:
 
 This SubVI creates the "Init" and "Exit" user events, registers them, and immediately fires the "Init" event. When the main VI enters the Event Loop, it immediately executes the **Init** event case to perform all startup tasks.
 
-To make the user events accessible across different parts of the application without cluttering the diagram with wires, we can store the event refnums in global variables. Because these global variables are only written to once during startup and read-only elsewhere, they do not introduce race conditions.
+Pass the newly created user event refnums explicitly on wires: the event registration refnum goes to the Event Structure, and the user event refnums themselves are passed as inputs to the SubVIs that need to generate events, or held behind a module API (for example, a class, or a cluster output by an initialization SubVI). Do not stash user event refnums in global variables for convenience — then nobody can tell who generates an event or when the refnum is destroyed, and at scale, shutdown bugs such as generating an event after destroying it become very hard to trace. A few extra wires buy clearly visible dependencies.
 
 When the user clicks the "Stop" button, instead of terminating the loop immediately, we fire the "Exit" user event. This ensures the program transitions to the cleanup case before stopping:
 
@@ -263,19 +263,17 @@ The **Exit** event case performs all cleanup tasks (e.g., closing file paths, re
 
 ## Designing Generic User Events
 
-As an application grows, you may need to add many different user events. Using separate user event refnums for each task can become tedious because each new event requires a new global variable, changes the data type of the registration refnum, and requires updating all wired connections.
+As an application grows, you may need to add many different user events. Using separate user event refnums for each task can become tedious because each new event requires its own refnum to store and pass around, changes the data type of the registration refnum, and requires updating all wired connections.
 
 A more scalable approach is to design a single, generic user event and differentiate event types using a custom data structure. The event data can be configured as a cluster containing **Event Name** (a string or enum) and **Event Data** (a Variant or a LabVIEW Object, discussed in the [Object-Oriented Programming](oop__) chapter). This allows a single user event structure to route and handle diverse tasks.
 
 ![Generic user Event Example](../../../../docs/images/image281.png "Generic user Event Example")
 
-LabVIEW provides built-in VIs that implement this pattern under `[LabVIEW]\resource\importtools\Common\Event\Method`.
+Public API functions are enough to implement this: **Create User Event** creates a user event whose data is a cluster (event name + Variant payload), **Register For Events** registers it with the Event Structure, code that needs to send a message calls **Generate User Event**, and the event case dispatches on the event name and converts the Variant back to the concrete type. Pass the event refnum on wires or through a module API as described above, and release it with **Destroy User Event** at shutdown.
 
-The diagram below shows an application utilizing LabVIEW's built-in event manager:
+One warning: the LabVIEW installation does contain undocumented internal VIs (for example under `resource\importtools`). They are implementation details of NI's internal tools, with no public documentation and no compatibility promise; an upgrade may rename them, change their interface, or remove them. Reading them for ideas is fine, but do not make your program depend on them — the public functions above already do the same job.
 
-![Approach for Handling a Single User Event](../../../../docs/images/image282.png "Approach for Handling a Single User Event")
-
-Here, we instantiate a generic event object class. When triggering an event, we pass the event name string. The Event Loop captures the event, reads the name, and uses a Case Structure inside the event case to execute the corresponding logic.
+When triggering an event, we pass the event name string as part of the cluster. The Event Loop captures the event, reads the name, and uses a Case Structure inside the event case to execute the corresponding logic.
 
 ## Handling Time-Consuming Code
 
@@ -303,6 +301,11 @@ For very long tasks (e.g., data acquisition, file streaming, or intensive calcul
 - **Programmatic Value Changes**: Assigning a value to a control's terminal or local variable does not trigger a Value Change event. If you want to trigger the event programmatically, use the control's **Value (Signaling)** property node:
 
 ![Control’s 'Value (Signaling)' Property](../../../../docs/images/image284.png "Control’s 'Value (Signaling)' Property")
+
+- **No long work inside event cases.** While an event case runs, later events only queue up and the UI looks dead. Hand slow work to a parallel worker loop (Producer/Consumer, the QMH message loop, a DQMH module, or an AF actor); the event case only sends the command and displays the result. Separating the UI loop from the worker loop is the most basic division of labor in a UI program.
+- **Manage the dynamic registration lifecycle.** Register before the loop starts; unregister and destroy user events when it exits. Do not re-register inside event cases, and never generate an event after its refnum has been destroyed. Who creates and who destroys should be obvious from the code.
+- **Watch for event queue flooding.** Mouse-move events, the Value (Signaling) property, and high-rate user events can produce far more events than the loop can process; the queue grows and the UI lags further and further behind. Coalesce or throttle such events (process only the latest value, enforce a minimum interval) instead of handling every one unconditionally.
+- **Route shutdown and errors properly.** Panel close, the Stop button, and worker-loop errors should all converge on one shutdown sequence: tell the worker loop to stop, wait for it to release resources, then exit the UI loop. Worker errors are reported to the UI or written to a log — never shown as a dialog from inside the worker loop, and never silently swallowed.
 
 ## Callback VIs
 
@@ -337,29 +340,22 @@ When the button is clicked, LabVIEW runs the Callback VI asynchronously, allowin
 > [!IMPORTANT]
 > Because Callback VIs are invoked by the LabVIEW execution engine, they run independently of the main VI. If you stop the main VI while a callback is running, the callback will continue to run until it finishes. To force an immediate stop, pass a reference to the main VI's stop button as a User Parameter and monitor it using an Event Structure inside the callback VI.
 
-## QMH vs. Event-Driven State Machine
+## Queued Message Handling vs. Event-Driven Design
 
-When designing user interfaces, you must coordinate UI events and background tasks. This leads to two primary structural choices:
-1. **Queued Message Handler (QMH)**: The Case Structure is the outer loop controller, and the Event Structure is nested inside the Idle/Idle-Wait case.
-2. **Event-Driven State Machine (EDSM)**: The Event Structure is the outer controller, and the Case Structure is nested inside the User Event handling cases.
+A UI program must respond to the user and also do non-UI work. There are roughly three ways to organize this: a single-loop event-driven design (Event Structure outside, Case Structure inside, as earlier in this chapter), queued message handling (the NI QMH template is its standardized form: an event loop translates actions into messages, a message loop executes them), and the modular frameworks built on top (DQMH and the Actor Framework; see the framework selection section in the [State Machine](pattern_state_machine) chapter).
 
-Here is a comparison:
+| Aspect | Single-loop event-driven | Queued messages / NI QMH | DQMH / Actor Framework |
+| ------ | ------------------------ | ------------------------ | ---------------------- |
+| Diagram | ![Event-driven diagram](../../../../docs/images/image282.png) | ![QMH diagram](../../../../docs/images/image297.png) | No single diagram; each module/actor has its own loop |
+| Working principle | The Event Structure waits for UI and user events; the user-event case dispatches by event name in an inner Case Structure | The event loop only translates UI actions into queued messages; the message-handling loop dequeues and executes them in a Case Structure | Each module/actor runs independently; modules communicate only via Request/Broadcast events (DQMH) or message classes (AF) |
+| Slow tasks | Need a separate worker loop, or the UI blocks | The message loop is naturally separate from the UI; slow messages do not freeze it | Same, with slow work isolated inside its own module |
+| Adjusting pending work | The event queue is managed by LabVIEW; it cannot be inspected or reordered | The queue is yours: inspect, flush, or reorder it (rarely needed in practice) | Queues belong to the framework; design the message protocol instead of editing queues |
+| Control from other VIs | Generate a user event; one event can be registered by many listeners (one-to-many) | Enqueue a message; pass the queue refnum on wires or through a module API | Send a Request/message; the interface is the module's public API, the clearest boundary of the three |
+| Timeout and timing | The timeout event doubles as a timer | With separate event and message loops, the timeout only does periodic checks; it does not need to wake the message loop | Each module uses its own timeout or timer messages |
+| Responsiveness | Depends on how long each event case runs and how much backlog accumulates | Depends on message processing speed and backlog; the UI loop itself is not blocked by slow messages | Same, plus inter-module message overhead |
+| Best suited for | One panel, few tasks, small-to-medium programs | Medium desktop applications needing UI/work separation | Multi-module, multi-developer systems with reusable modules |
 
-| Aspect | Queued Message Handler (QMH) | Event-Driven State Machine (EDSM) |
-| ------ | ---------------------------- | --------------------------------- |
-| Block Diagram | ![QMH Diagram](../../../../docs/images/image297.png) | ![EDSM Diagram](../../../../docs/images/image282.png) |
-| Working Principle | Uses a queue to store messages. The outer Case Structure executes states sequentially by dequeuing messages. If the queue is empty, it enters an Idle state, where the Event Structure waits for user actions and enqueues corresponding message states. | Uses LabVIEW user events to drive states. The outer Event Structure waits for user interactions or user events. The custom User Event case contains an inner Case Structure to execute states based on the event payload. |
-| Development History | Evolved from classic state machines. Before Event Structures, polling state machines were the standard. QMH became the industry standard for large applications. | Developed by engineers looking for a more streamlined, event-native design. It leverages LabVIEW's event routing engine directly. |
-| Encapsulation | Requires multiple SubVIs to manage the queue (Create, Destroy, Enqueue, Dequeue). | Uses LabVIEW's built-in event functions directly. Highly clean when encapsulated with a few dynamic event SubVIs. |
-| Readability & Complexity | More wires and SubVIs increase diagram complexity. It places the main user interface handler inside a sub-branch of the state machine, which can be counterintuitive. | Fewer wires and SubVIs. The Event Structure remains the top-level handler, which is highly intuitive for UI applications. |
-| Message Queue Manipulation | High flexibility. Because the developer manages the queue reference, you can read, flush, or reorder messages dynamically. | Event management is handled internally by LabVIEW; the developer cannot inspect or reorder the event queue. |
-| Inter-VI Control | Other VIs can obtain the queue reference (by name or wire) and enqueue messages to control the main VI. | Other VIs can trigger user events. Events have the advantage of being one-to-many (multiple VIs can register and listen to the same user event). |
-| Event Structure Timeout | **Mandatory Timeout**: In single-loop QMH designs, you must configure a short timeout (e.g., 100ms) in the Event Structure. Otherwise, if a background thread enqueues a message, the loop will remain blocked inside the Event Structure waiting for a UI event. | **Optional Timeout**: The Event Structure does not block because background threads can trigger User Events to wake it up immediately. |
-| Execution Latency | In single-loop designs, the loop may experience up to a 100-300ms latency due to the Event Structure's timeout polling. | Zero latency; events trigger execution instantly. |
-| Best Suitability | Large, complex applications requiring flexible command queues. | Medium-to-large applications focusing primarily on UI interactions and event dispatching. |
-
-> [!NOTE]
-> The timeout blocking issue and execution latency described above only apply to **single-loop** QMH designs where event capture and message execution share the same loop. In a standard multi-loop **Producer-Consumer** QMH, the Event Structure runs in its own loop (the Producer) and never blocks the message execution loop (the Consumer), completely eliminating these limitations.
+A few notes. First, no structure is inherently more responsive: whether the UI feels stuck depends on how much slow work sits in event cases or message handlers and how much backlog has accumulated. Moving slow work out of the UI loop is what matters; the structure's name guarantees nothing. Second, the old single-loop queued state machine nested the Event Structure inside a state case and relied on a timeout event to return periodically, and that design's responsiveness really was affected by the timeout setting. The NI QMH template uses separate event and message loops and does not have that problem — do not charge the single-loop design's weakness to QMH. Third, DQMH and AF are system frameworks, not UI structures; the UI is just one module (a DQMH module with a UI, or an AF UI actor). In a small program their cost outweighs the benefit; see the state machine chapter for sizing guidance.
 
 ## Practice Exercise
 
