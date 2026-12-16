@@ -76,6 +76,8 @@ In the example above, we use `Obtain Semaphore Reference.vi` to create a semapho
 > [!NOTE]
 > In normal LabVIEW programming, you rarely need to handle raw semaphores manually. Many advanced LabVIEW features, such as Functional Global Variables and In-Place Element Structures, have built-in critical section protection, using semaphore-like locks under the hood.
 
+Semaphores need care of their own: if the critical section errors out or returns early without releasing, every other thread waits forever; and two threads acquiring two semaphores in opposite orders deadlock, each waiting for the other. Acquire and release must come in pairs, the release must sit on a path that runs whether or not an error occurred, and multiple locks need one consistent acquisition order across the whole program.
+
 Here's a thought-provoking question: We use a semaphore to safeguard our data from race conditions, but who protects the semaphore itself? If two threads (operating on two CPUs) try to lock the same semaphore in the same clock cycle, wouldn't that lead to a race condition?
 
 
@@ -191,6 +193,8 @@ Despite their advantages, FGVs have limitations:
 - **Maintenance Bottlenecks**: Adding new features requires adding enum values, case branches, and modifying the subVI's terminals.
 
 For complex architectures, you should use **LabVIEW Classes (LvClass)**. Classes support inheritance, polymorphism, and cleaner encapsulation. In modern versions of LabVIEW, the configuration file module has been refactored using LvClass. However, for simple data containers like counters or state logs, FGVs remain an efficient and practical choice.
+
+To state the positioning plainly: an FGV is a singleton with hidden global state. There is exactly one copy of the data, who called it and in what order is invisible on the wires, and unit testing it in isolation is awkward. In a new, large system, prefer an LVOOP class (state travels with the object, multiple instances are possible), a DQMH module or an Actor Framework actor (state belongs to the module; the outside world sees only Requests/Broadcasts or messages), or pass references — queues, user events, data value references — explicitly over wires and through module APIs, so dependencies are visible in the diagram. Keep FGVs mainly for two situations: reading and maintaining legacy code, where they are everywhere in old projects and in LabVIEW's own modules, and small utilities whose data and behavior are genuinely simple.
 
 
 ## Practice Exercise

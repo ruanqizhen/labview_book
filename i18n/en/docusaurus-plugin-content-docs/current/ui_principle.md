@@ -21,7 +21,7 @@ Different software applications cater to different domains and audiences. For in
 
 Regardless of the style you choose, all interfaces within an application—such as dialog boxes, setup screens, and subpanels—must maintain a consistent look and feel. Using a uniform style across all screens creates a cohesive, professional user experience.
 
-Opening the LabVIEW Controls palette reveals controls in several distinct styles: Classic, Modern, System, and Silver:
+Opening the LabVIEW Controls palette reveals controls in several distinct styles: Classic, Modern, System, Silver, and the Fuse Design System (called NXG Style before 2023 Q1; it was renamed because NXG itself is discontinued, as noted at the end of this chapter):
 
 ![Different Styles of Controls](../../../../docs/images/image572.png "Different Styles of Controls")
 
@@ -43,7 +43,9 @@ System controls match the look and feel of the host operating system (such as Wi
 
 However, some LabVIEW-specific controls (such as the Waveform Graph and Waveform Chart) do not have native System equivalents. If your application relies heavily on System controls, you will need to manually adjust the colors and borders of these graphs to match the rest of the interface.
 
-LabVIEW 2011 introduced Silver controls, which offer a flat, clean, and modern appearance aligned with modern software design. Using Silver controls can give your application a sleek, contemporary look.
+LabVIEW 2011 introduced Silver controls, with a brushed-metal look. It was fashionable at the time, but next to today's flat design language it reads as bulky, and new projects generally avoid it.
+
+The Fuse Design System is the flattest of these styles, without redundant 3D shading, and it is positioned as the default choice for new projects: for a modern industrial interface, start with Fuse and get a consistent look without assembling one yourself. The positioning of the styles is worth memorizing: Classic remains only for maintaining old programs and for transparent-control tricks; Modern is the traditional workhorse of test and measurement; System suits general-purpose dialogs that should look like the operating system; Silver is the 2011 metallic style, largely retired; Fuse is the first choice for new interfaces. Whichever you pick matters less than using exactly one of them throughout the program — mixing styles looks more amateur than any single choice.
 
 
 ### Adhering to Established Conventions
@@ -190,3 +192,17 @@ In LabVIEW, you can control this programmatically. Right-click a control on the 
 A good interface layout should remain simple. Cluttering the panel with too many controls—even if organized—can overwhelm users and obscure the primary functionality.
 
 If your UI requires many elements, first check if you can simplify the layout. For example, instead of separate charts for each sensor, you can use a single **Waveform Graph** that plots multiple channels. If you cannot reduce the control count, you must establish a clear visual hierarchy. Key elements (like the primary data display or critical status indicators) should be larger, styled more prominently, and placed in central positions. Less important settings can be smaller or tucked away in tab controls. On our virtual oscilloscope interface, for example, the waveform screen dominates the display due to its size and central position, while control knobs are grouped neatly around the periphery.
+
+## Additional Concerns for Modern Interfaces
+
+Consistency, association, and feedback are old principles that do not expire. But delivering an interface today involves a few concerns older programs rarely faced. Decide them at design time; retrofitting usually means rework.
+
+**High-DPI scaling.** User displays range from 1080p to 4K, with Windows scaling at 100%, 150%, or even 200%. A front panel laid out pixel-perfect on one machine can show truncated text, overlapping controls, and blurry bitmaps on another. Prefer relative layout with splitters and panes over hard-coded coordinates, leave margin around text instead of sizing controls to the exact pixel, and check the panel at 100% and 150% scaling (200% if you can) before delivery. Prepare bitmap artwork at high resolution: scaling down is fine, scaling up always blurs.
+
+**Dark mode.** More users run their system in dark mode, and a bright white panel is hard on the eyes over a long shift. Do not assume the front panel follows the system theme automatically. If you need dark mode, maintain light and dark color sets yourself — panel background, controls, graph grids, and status colors as a set — apply them item by item, and verify contrast for real: dark text that stood out on a light background simply disappears on a dark one. System-style controls do follow system settings, so mixed panels especially need testing, not guessing.
+
+**Accessibility.** Cover at least three points: main operations must be reachable by keyboard, with Tab focus order matching visual order (see the keyboard section in [UI Implementation Techniques](ui_standard)); never encode status by color alone — add text or shape alongside red/green for color-vision-deficient users; and keep text contrast sufficient, with important values never in small light-gray type. On touch screens, enlarge tap targets as well: a finger is far less precise than a mouse pointer, and an operator wearing gloves cannot hit small, tightly packed buttons. Make key buttons big and well separated.
+
+**Localization and UTF-8.** If the interface ships to multiple languages, first separate Label from Caption: the label is the identifier code uses to reference the control and should stay in English and stable; the caption is what users see and can be localized. Since LabVIEW 2026 Q3, strings support UTF-8 in control data and captions, so Chinese, Japanese, and other scripts display and store correctly there — but labels and enum items still do not support UTF-8, so keep those in English and put display text in captions. Also budget for text expansion: the same sentence in German can be much longer, so size buttons and labels for the longest language.
+
+**Web interfaces and the browser control.** Since LabVIEW 2026 Q1, the front panel has a native Web Browser control for embedding web content directly in a VI — help pages, web dashboards, or third-party web UIs. Going the other direction, turning a LabVIEW interface into a web page, note that G Web Development Software is winding down: it moves to Limited Support on December 1, 2027, and NI recommends text-based web frameworks for the front end with LabVIEW Web Services as the back end for new projects. Existing G Web projects can be maintained, but do not bet new work on it. Likewise, LabVIEW NXG is discontinued (final version 5.1 in 2021, support ended July 15, 2022); when old material mentions NXG, first check whether it describes a product that no longer exists.
