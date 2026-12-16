@@ -6,13 +6,15 @@ Dynamic Link Libraries, abbreviated as DLLs, fundamentally serve as repositories
 
 The term "dynamic" contrasts with "static", referring to the method of linking the library's code with the application that uses it. With static linking, the library's functions are compiled and embedded directly into the final executable file. In contrast, dynamic linking keeps the library's functions within the DLL file itself. These functions and variables are linked to the application only when the application is executed.
 
-Static libraries have significant limitations; for example, a static library written in C can only be used within C environments, making it inaccessible to LabVIEW. Dynamic Link Libraries, however, offer cross-language compatibility. A DLL written in one programming language can be utilized by applications developed in another language. For instance, a DLL created in C can be employed within LabVIEW applications, and vice versa.
+Static libraries have significant limitations. LabVIEW cannot call a static library (.lib, .a) directly: the CLFN can only load dynamic link libraries. If all you have is a static library, you must first link it into a dynamic link library of your own in a C/C++ project, and have LabVIEW call the functions exported by that DLL — in other words, wrap the static library in a DLL. Dynamic Link Libraries, however, offer cross-language compatibility. A DLL written in one programming language can be utilized by applications developed in another language. For instance, a DLL created in C can be employed within LabVIEW applications, and vice versa.
 
 Furthermore, dynamic libraries can be loaded into memory either "statically" or "dynamically". These terms describe when the DLL's code is loaded into memory during application runtime. Static loading occurs at application launch, loading the DLL along with the application. Dynamic loading, however, loads the DLL into memory only when its functions are actually called, not at application startup.
 
 The primary advantage of DLLs is their facilitation of code sharing. Once a functionality is made available through a DLL, other applications can leverage it directly, eliminating the need to duplicate the code.
 
-The utilization of DLLs is widespread. For instance, the functionalities that the Windows operating system makes available for application calls are released as DLLs. In LabVIEW, if you need to access certain system functionalities, such as reading and writing the registry, you can accomplish this by invoking DLL functions provided by Windows. These system functions provided by Windows are collectively referred to as the Windows API. Among the commonly used system DLLs, `kernel32.dll` offers functions related to memory management and process scheduling, `user32.dll` primarily controls the user interface, and `gdi32.dll` handles graphics operations. In 32-bit operating systems, these Windows API DLLs are stored in the `System32` directory.
+The utilization of DLLs is widespread. For instance, the functionalities that the Windows operating system makes available for application calls are released as DLLs. In LabVIEW, if you need to access certain system functionalities, such as reading and writing the registry, you can accomplish this by invoking DLL functions provided by Windows. These system functions provided by Windows are collectively referred to as the Windows API. Among the commonly used system DLLs, `kernel32.dll` offers functions related to memory management and process scheduling, `user32.dll` primarily controls the user interface, and `gdi32.dll` handles graphics operations. Pay special attention to DLL paths and bitness: LabVIEW itself comes in 32-bit and 64-bit versions. 32-bit LabVIEW can only call 32-bit DLLs, and 64-bit LabVIEW can only call 64-bit DLLs; the two are not interchangeable.
+
+On 32-bit Windows, system DLLs do live in `C:\Windows\System32`. On today's mainstream 64-bit Windows, Microsoft's naming is confusing: 64-bit DLLs are stored in `C:\Windows\System32`, while 32-bit DLLs are actually stored in `C:\Windows\SysWOW64`. So if your LabVIEW is 32-bit, the system APIs it calls come from the SysWOW64 directory.
 
 Device drivers for many hardware devices are also frequently provided as DLLs. Additionally, a wide range of DLLs can be found on the internet. If you need to parse certain file types or utilize common algorithms, it is advisable to search first to see if there are relevant DLL libraries available for direct use.
 
@@ -21,19 +23,21 @@ In LabVIEW, there are numerous instances where the use of DLLs is necessary, suc
 Before employing DLLs or ActiveX controls in LabVIEW, developers must familiarize themselves with their functions and how they are used. For instance, a common challenge when first using a DLL is calling a function but not achieving the intended outcome. In such scenarios, it is crucial to determine whether the issue stems from a misunderstanding of how to invoke DLL functions in LabVIEW or a lack of familiarity with the DLL's usage. Developers proficient in C should attempt to correctly use the DLL in C first. If the DLL functions correctly in C but not in LabVIEW, the problem likely lies with the way the DLL is called in LabVIEW. Mastering the content of this chapter will help address this issue. However, if the DLL also cannot be correctly called in C, this indicates a misunderstanding of how to use the DLL itself, and you should study the DLL's documentation thoroughly.
 
 
-## CLFN and CIN in LabVIEW
+## The CLFN and the Retired CIN
 
-In LabVIEW, the **Call Library Function Node** (located under `Connectivity -> Libraries & Executables -> Call Library Function`) is utilized for invoking functions within a DLL. This node is commonly abbreviated as the **CLFN**.
+In LabVIEW, the **Call Library Function Node** (located under `Connectivity -> Libraries & Executables -> Call Library Function`) is utilized for invoking functions within a DLL. This node is commonly abbreviated as the **CLFN**. It is now the only recommended way to call native code.
 
-Adjacent to it on the same function palette is the **Code Interface Node**, commonly abbreviated as the **CIN**. Prior to the advent of the CLFN, LabVIEW could only invoke C-written functions through the CIN. With the introduction of the CLFN, the necessity for the CIN has significantly diminished. Unlike the CIN, which is limited to calling program code compiled in a specific format and cannot call generic DLL functions, CLFNs dynamically link to DLL functions at runtime rather than embedding them directly.
+Older versions of LabVIEW also had a **Code Interface Node**, abbreviated as the **CIN**. Before the CLFN appeared, the CIN was the only way for LabVIEW to call functions written in C. The CIN cannot call functions in a dynamic link library; it can only call program code compiled in a specific format, and it comes with many limitations. The CIN was deprecated and removed from the function palette in 2010, 64-bit LabVIEW never supported it at all, and as of LabVIEW 2026 Q1 the CIN is no longer supported. In other words, you will not find it on the palette, and new code should not use it.
 
-The introduction of the CLFN has rendered the CIN nearly obsolete due to the CIN's strict compilation requirements and lack of flexibility. Minor errors in using the CIN could easily lead to program crashes. Given its lack of universality and numerous limitations, the CIN has fallen out of favor since the emergence of CLFNs.
+If an old program you maintain still contains CIN nodes, the migration path is to recompile the original C code as a DLL and call it with the CLFN. Mapping the parameters is exactly what the rest of this chapter covers.
 
 One of the primary challenges in invoking DLL functions in LabVIEW is accurately mapping the data types of function parameters to corresponding LabVIEW data types. Before manually configuring the CLFN, it is advisable to use the **Import Shared Library Wizard**, which automatically configures the node. Located under `Tools -> Import -> Shared Library`, this wizard specializes in wrapping DLL functions into VIs, with each VI's core component being a CLFN with automatically configured function parameters. This tool generally succeeds in wrapping DLL functions into correctly running VIs. For those looking to utilize an existing DLL within LabVIEW, this wizard offers a convenient starting point by wrapping all DLL functions into VIs, facilitating further adjustments.
 
 However, the wizard may struggle with certain specific data types (such as string arrays) and advanced configurations (such as callback functions). Hence, understanding how LabVIEW calls DLL functions and how to manually configure CLFNs remains essential.
 
 An important consideration is that DLLs utilizing C++ classes as interfaces cannot be directly invoked in LabVIEW. CLFNs are designed to call DLLs adhering to the standard C language function interface. For projects requiring the use of a C++ DLL, one solution is to create an intermediary C-interface DLL. This middle layer acts as a bridge between LabVIEW and the C++ DLL; LabVIEW invokes functions from the intermediary DLL, which in turn calls the methods of the C++ class.
+
+There is another kind of interface the CLFN cannot handle: callback parameters. The CLFN does not support passing LabVIEW code to a DLL as a function pointer, so if a DLL requires the caller to supply a callback (for example, to be notified when an asynchronous acquisition completes, or to receive enumerated devices one by one), it cannot be configured directly. This also calls for a wrapper DLL: the wrapper implements the real callback in C, and when the callback receives a notification, it sends the data back to the block diagram as a LabVIEW user event via PostLVUserEvent, where LabVIEW receives it with an Event Structure. This avoids the callback-parameter limitation and puts event handling back into the dataflow model LabVIEW programmers are used to.
 
 
 ## DLL Loading Methods
@@ -81,6 +85,8 @@ The **Calling Convention** specifies how function parameters are managed on the 
 
 For DLL users, understanding the intricate details of calling conventions isn't mandatory. It suffices to discern which convention is employed by the DLL in question. A general rule is that the Windows API typically employs `stdcall`, whereas most standard C library functions use `C call`. The presence of `__stdcall` within the function declaration indicates the use of the `stdcall` convention.
 
+Note that the distinction between `stdcall` and `C call` exists only on 32-bit Windows. 64-bit Windows has a single calling convention, with unified rules for parameter passing and stack cleanup, so when 64-bit LabVIEW calls a 64-bit DLL this option has no effect; either choice behaves the same. It remains in the dialog mainly for consistency with 32-bit configurations.
+
 
 ## Setting Up Parameters of Simple Data Types
 
@@ -96,7 +102,7 @@ For those with a foundational knowledge of C programming, the correlation betwee
 
 In C programming, passing pointers or data addresses between functions is standard practice. In 32-bit applications, a pointer is represented by a 32-bit integer. Consequently, in LabVIEW, when passing pointer data, the `I32` or `U32` numeric types can be utilized to represent these address-type data. However, for 64-bit applications, pointers must be represented using `I64` or `U64`. Therefore, when a VI calls a DLL function with parameters that are address types, utilizing a fixed data type for addresses would necessitate maintaining separate 32-bit and 64-bit versions of the code. To circumvent this, LabVIEW introduces the **pointer-sized integer** (signed or unsigned), selectable from the **Data Type** column. This data type dynamically adjusts between 32-bit and 64-bit lengths based on the target platform.
 
-Should the `const` keyword be present in a C function's parameter declaration, selecting the **constant** option is appropriate. Typically, when LabVIEW passes data to a DLL function, it generates a copy of the data for the DLL function's use. This method prevents unauthorized modifications to the data within the DLL, eliminating potential errors. Selecting the **constant** attribute signifies that the parameter will remain unaltered within the DLL, allowing LabVIEW to omit generating a duplicate, thereby conserving memory.
+Should the `const` keyword be present in a C function's parameter declaration, selecting the **constant** option is appropriate. It tells LabVIEW that the DLL function will not modify this parameter. In some cases LabVIEW can use that to skip a defensive copy, but it is only a hint and does not guarantee zero-copy: whenever the parameter still needs type conversion, format conversion (for example, string representation or array format), or padding to a minimum size, a copy will still be made. Do not treat the **constant** option as a performance guarantee, and never rely on it in the other direction either: if you select it and the DLL actually modifies the data, the result is undefined.
 
 The following table provides a comparison of how numeric data for DLL functions is configured in C and LabVIEW:
 
@@ -174,15 +180,21 @@ typedef struct {
 
 Clearly, element `a` takes up 1 byte, while element `b` occupies 4 bytes. If the address of element `a` within the structure is `0xAAAA0000`, the storage address for the 4-byte element `b` depends on the byte alignment setting of the structure. With 1-byte alignment, `b` is placed directly after `a`, giving `b` an address of `0xAAAA0001`. If 2-byte alignment is selected, `b`’s address is the first even address following `a`, which would be `0xAAAA0002`. For 4-byte alignment, `b`’s storage address becomes the first address that is a multiple of 4 after `a`, resulting in `0xAAAA0004`. Alignment can also be set to other sizes, such as 8 bytes or 16 bytes.
 
-In C, byte alignment can be specified using the `#pragma pack` directive or set in the project properties. However, clusters in LabVIEW are limited to 1-byte alignment. Consequently, structures in C that do not adhere to 1-byte alignment require adjustments to ensure accurate data transmission when paired with a LabVIEW Cluster.
+In C, byte alignment can be specified using the `#pragma pack` directive or set in the project properties. When a LabVIEW cluster is passed to a CLFN with **Adapt to Type**, its layout depends on the bitness of LabVIEW: in 32-bit LabVIEW, cluster elements are packed together, equivalent to 1-byte alignment; in 64-bit LabVIEW, cluster elements use natural alignment, matching the C compiler's default layout, with padding bytes inserted between elements. Take the structure above as an example: on 32-bit, `b` sits immediately after `a` at offset 1, and the whole structure occupies 5 bytes; on 64-bit, `b` must be aligned to an address that is a multiple of 4, so its offset is 4, there are 3 padding bytes after `a`, and the structure occupies 8 bytes. The same cluster wiring corresponds to different memory layouts under 32-bit and 64-bit LabVIEW, so porting code requires re-checking the layout.
 
-For example, if the structure `typedef struct {char a; int b;} MyStruct;` has 2-byte alignment, the first element of the corresponding LabVIEW Cluster should still be the `I8` type `a`. However, `b` cannot immediately follow `a` due to the presence of a meaningless 1-byte gap between them in C. This detail, while not explicitly present in the C structure, must be accounted for in LabVIEW by inserting a 1-byte padding element between elements `a` and `b` in the LabVIEW Cluster.
+A word of warning: do not unconditionally write `#pragma pack(1)` in C code to force a structure into 1-byte alignment. Older tutorials often recommend this so the structure fits the packed cluster of 32-bit LabVIEW exactly. But doing so unilaterally changes the structure's ABI: if the structure comes from a third-party DLL's header file, the DLL still reads and writes it with the original layout, and after packing, the two sides disagree on where every field lives — at best the data is shifted, at worst the program crashes. Even for your own DLL, a packed layout puts members at unaligned addresses, which is slower to access and can fault outright on some platforms.
 
-When writing a DLL specifically to be called by LabVIEW, setting all structures in the C code to 1-byte alignment simplifies the process.
+The correct approach is to compute offsets and padding for the target ABI, so that the LabVIEW cluster's layout matches the layout the DLL actually uses:
+
+- First determine the structure's real size and each field's offset on the target platform (32-bit or 64-bit, and with which compiler options) using `sizeof` and `offsetof` on the C side;
+- Then place the elements in the LabVIEW cluster in the same order, explicitly inserting placeholder elements (for example, a U8 array or a numeric) wherever padding bytes are needed between fields;
+- When a structure is complex, deeply nested, or must be shared between 32-bit and 64-bit in the same VI, manual alignment is error-prone; in that case, write a wrapper DLL that breaks the structure into a set of simple-typed parameters, or provides per-field accessor functions, and avoid the layout problem entirely.
+
+Only when the structure is entirely your own definition, the code on both sides is yours to maintain, and the header explicitly documents a packed layout should `#pragma pack(1)` even be considered — and even then, verify it with `sizeof`/`offsetof` before relying on it.
 
 Structures in C that include arrays cannot be directly mapped to clusters in LabVIEW that contain arrays. In LabVIEW, elements of the array must be individually placed within the cluster as flat elements.
 
-The following table outlines the correspondence between common structured data types in C and LabVIEW.
+The following table outlines the correspondence between common structured data types in C and LabVIEW. The examples in the table are drawn for a 32-bit layout (pointers occupy 4 bytes and clusters are packed); on 64-bit, pointers become 8 bytes and elements switch to natural alignment, so each field's offset and padding must be recomputed as described above rather than copied from the table.
 
 | C | LabVIEW |
 | ----------- | ----- |
@@ -221,8 +233,7 @@ The scenario differs for output parameters that are strings. The term "parameter
 C language functions frequently utilize pointer-type parameters. In LabVIEW, there are instances where one may only obtain a pointer to a specific piece of data. Consider the following declaration of a function in C:
 
 ```cpp
-#pragma pack (1)
-typedef struct {char a; char* str; int b} MyStct;
+typedef struct {char a; char* str; int b} MyStct;  /* layout follows the target ABI, see above */
 MyStct* testStruct;
 long TestStructure (MyStct* tempStct);
 ```
@@ -300,9 +311,13 @@ void test_func(int32_t size, TD1 *data);
 
 The generated C code includes several header files for processing LabVIEW data, such as `extcode.h`. These header files are located in the `[LabVIEW]\cintools\` directory.
 
-Efficiency can be notably low when LabVIEW calls third-party DLLs due to data copying between the DLL function and LabVIEW. This arises because LabVIEW code and DLL functions cannot manipulate the same memory address, forcing data to be duplicated into their respective memory spaces. If the data volume is large, the overhead of copying data might surpass the actual data processing time, rendering it less efficient than processing the data directly in LabVIEW.
+How much data copying happens when LabVIEW calls a third-party DLL depends on the parameter types; there is no single answer:
 
-One way to circumvent the issue of data copying is by utilizing LabVIEW's data types for C when crafting the DLL. This strategy ensures that data transfers between the DLL and LabVIEW involve passing references to LabVIEW data instead of the data itself, eliminating the need for copying large datasets. LabVIEW offers an extensive set of C interface functions that enable developers to create and modify data of LabVIEW types and manage LabVIEW data handles while developing the DLL. These functions are declared in the previously mentioned `extcode.h` file.
+- When numeric arrays and strings are configured as **Array Data Pointer** or **C String Pointer**, what is passed to the DLL is a pointer to a contiguous block of data. When no conversion is needed and the output terminal is wired correctly, LabVIEW can usually pass the address of its own data directly, without copying it first. But this is not an unconditional guarantee: if the parameter still needs format conversion or padding to a minimum size, or the same data must remain unchanged elsewhere, a copy will still be made. The **constant** option discussed earlier is likewise only a hint and does not guarantee zero-copy.
+- When a parameter is configured as **Adapt to Type**, LabVIEW data such as clusters, arrays, and strings can be wired in as a whole, and the DLL receives a pointer to the LabVIEW data (or its handle). The exact layout is defined by `extcode.h` and by the declaration produced by **Create C File**; do not assume it is simply the address of a C array.
+- In other cases — numerics passed by value, strings that need their representation converted, and so on — data is copied between LabVIEW and the DLL. With large volumes of data, the copying can cost more than the processing itself.
+
+If you truly need to avoid copies and operate on LabVIEW data directly, use the data types and interface functions LabVIEW provides for C when writing the DLL: they let you create and modify LabVIEW-typed data and work with LabVIEW data handles. These functions are declared in the `extcode.h` file mentioned earlier.
 
 
 ## Debugging DLLs Utilized by LabVIEW
@@ -317,4 +332,6 @@ Given that DLLs cannot run independently, Visual Studio needs to be configured t
 
 Once the debugging command is configured, initiating the **Start Debugging** command in Visual Studio will launch LabVIEW. If there are breakpoints in the code, the program will pause at those points when the CLFN is executed.
 
-When employing this debugging method, it is important to ensure that the DLL being debugged is built in debug mode. Also, during the development and debugging process, there might be multiple versions of the DLL on the computer. It is crucial to confirm that the DLL version LabVIEW is calling is the one currently being debugged.
+An equally common approach is to start LabVIEW (or the built application) as usual first, and then attach to it from Visual Studio with **Debug -> Attach to Process**. When the program is already running, or a fault only shows up after long operation, this is more convenient because the whole program does not have to be restarted for debugging.
+
+Whichever method you use, mind three things: the DLL being debugged should be built in debug mode, with matching symbol files (.pdb); Visual Studio, LabVIEW, and the DLL must all have the same bitness — 64-bit LabVIEW can only be attached by a 64-bit debugging session and can only load 64-bit DLLs, and likewise for 32-bit; with mismatched bitness, breakpoints will not be hit and attaching may fail outright; and during development there may be several versions of the DLL on the computer, so confirm that the DLL LabVIEW is calling is indeed the version being debugged.
