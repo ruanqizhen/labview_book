@@ -21,6 +21,8 @@ The book was published in 2009 and went through several reprints and editions. H
 
 In 2023, the rise of Large Language Models (LLMs) changed everything. Astonished by their capabilities, I began integrating them into my work and daily writing. As a non-native English speaker, I used these models to proofread and refine my drafts, which dramatically improved the quality of my writing. Witnessing how powerful this tool is, I decided to translate this entire book into English, hoping to share my insights with a broader global audience.
 
+From 2024 onward, that translation gradually became a bilingual website, with the Chinese and English editions maintained side by side. I have kept correcting and updating the text as LabVIEW itself changed. In 2026 I went through the whole book again—a full review and update, checking the facts against the current LabVIEW release and revising both language editions. A book that went out of print after 2014 has, somewhat to my surprise, become a living document again.
+
 
 ## Crafting an E-Book
 
@@ -32,7 +34,7 @@ With the hosting sorted, I had to build the site. Being completely new to web de
 
 I soon realized that implementing advanced features like search from scratch was far beyond my skillset. That led me to research modern static site generators. I first tried **Docsify**, an elegant tool that renders Markdown files in the browser dynamically. It worked similarly to my custom script but came with a rich plugin ecosystem. Adding a search box or a sidebar table of contents took only a single line of configuration. But Docsify had one major flaw: it was terrible for Search Engine Optimization (SEO). Because it relies entirely on client-side rendering (using client-side JavaScript to load and render Markdown files at runtime), search engine crawlers—which often do not execute complex JavaScript—saw only a blank shell. My website was invisible to Google.
 
-To fix this, I looked for a tool that compiled Markdown files into static HTML on the server. I chose **Docusaurus**, a React-based static site generator developed by Meta. It was visually polished out of the box and had excellent SEO. The downside was its complexity. Docsify is a simple script you can drop into a folder, making it very popular among non-technical writers. Docusaurus, however, is a full Node.js project that requires compiling and building the site, making it geared mostly toward programmers. Fortunately, being a programmer myself, I was able to set it up. At last, the book was successfully indexed and searchable on Google.
+To fix this, I looked for a tool that compiled Markdown files into static HTML on the server. I chose **Docusaurus**, a React-based static site generator developed by Meta. It was visually polished out of the box and had excellent SEO. The downside was its complexity. Docsify is a simple script you can drop into a folder, making it very popular among non-technical writers. Docusaurus, however, is a full Node.js project that requires compiling and building the site, making it geared mostly toward programmers. Fortunately, being a programmer myself, I was able to set it up. At last, the book was successfully indexed and searchable on Google. (The site has since moved: it is now served through Cloudflare at [lv.qizhen.xyz](https://lv.qizhen.xyz/). The account above is a record of how it was first built.)
 
 
 ## Acknowledgments
@@ -45,4 +47,4 @@ Thanks also to my friends Wu Wei, Wang Yao, Ye Yongqing, and Xu Jian, whose earl
 
 I want to express my gratitude to the wider LabVIEW online community. Our discussions on forums, blogs, and over email provided the inspiration for many sections of this book. Since publication, readers have pointed out typos and bugs, helping me continuously refine the text. I am incredibly grateful for your support.
 
-Finally, a special thank you to my wife. Her daily support and constant encouragement kept me going. Whenever I felt stuck or wanted to give up, her belief in me helped me overcome my inertia and see this project through to the end.
+Finally, a special thank you to my wife. Her daily support and constant encouragement kept me going. Whenever I felt stuck or wanted to give up, her belief in me helped me overcome my inertia and see this project through to the end.

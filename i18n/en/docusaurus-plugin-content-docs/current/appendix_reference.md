@@ -20,10 +20,17 @@
 6.  Peter A. Blume, The LabVIEW Style book, 2007.
 
 7.  Jeffrey Travis, Jim Kring, LabVIEW for Everyone: Graphical
-    Programming Made Easy And Fun, 2006.
+    Programming Made Easy And Fun, 3rd edition, 2006 (written for LabVIEW 8; a classic introduction, but dated - see the online documentation for newer features).
 
 8.  Rick Bitter, Taqi Mohiuddin, Matt Nawrocki, LabVIEW Advanced
     Programming Techniques, 2006
 
 9.  Jon Conway, Steve Watts, A Software Engineering Approach to LabVIEW,
     2004
+
+The NI course manuals above (items 1–5) are listed under their original 2008 names—Basic I/II, Intermediate I/II, and Advanced I. NI later renamed the introductory and intermediate sequence LabVIEW Core 1, Core 2, and Core 3, so readers looking for current courses should search under those names.
+
+For day-to-day reference, NI's own documentation is now online and kept up to date with each release:
+
+10. National Instruments, [LabVIEW documentation](https://www.ni.com/docs/en-US/category/labview-docs)—the online LabVIEW User Manual and Programming Reference Manual.
+
