@@ -238,61 +238,60 @@ This program opens `LabVIEW.ini`, retrieves all key names under the `[LabVIEW]` 
 Because parsing text-based INI files is slow, they should only be used for small settings files, not for logging large measurement datasets.
 
 
-### LabVIEW Measurement Files (.lvm)
+### LabVIEW Measurement Files (.lvm, a Legacy Format)
 
-LabVIEW Measurement Files (`.lvm`) are text-based ASCII files designed to store signal data. They are generated using the `Write Measurement File` Express VI:
+A "measurement file" usually means LabVIEW's own ASCII text format (.lvm), produced by the Write to Measurement File [Express VI](measurement_express_vi). Its appeal is convenience: no need to handle opening, formatting, and closing yourself — wire up the signal, configure the delimiter and time header, and you get a human-readable table. The cost is equally clear: text is bulky and slow, suitable only for short, low-rate recordings or a quick look at the data.
 
-For beginners, Express VIs simplify file operations. You do not need to manually handle opening, formatting, and closing VIs. You simply wire your signal data directly to the input terminal of the Express VI and configure settings (such as delimiter styles, headers, and file paths) in a pop-up dialog.
-
-However, because `.lvm` files are text-based, they are very large and slow to write. They are only suitable for low-speed, short-duration logging.
-
+To be clear, .lvm is now a legacy, entry-level convenience, not a modern logging choice. For real data recording, prefer TDMS below (fast, self-describing), or a spreadsheet file when the data must be shared with Excel and similar tools. Seeing .lvm in an old program is unremarkable; do not choose it for a new one.
 
 ### TDM and TDMS Files
 
-To resolve the speed and size limitations of text files without losing descriptive metadata (such as units, channel names, and test conditions), National Instruments introduced the **TDMS (TDM Streaming)** format.
+Text files are bulky and slow; plain binary files lack descriptive information (channel names, units, sample rates, who ran the test). TDMS is NI's answer to that tension: binary data storage with a database-like structure built in — file, groups, channels — with attributes attachable at all three levels.
 
-TDMS is a binary format that organizes data in a structured, database-like hierarchy: **File -> Group -> Channel**.
+First, distinguish TDM from TDMS. TDM is the older format and splits data from description: binary data lives in a .tdx file, metadata in an XML .tdm file of the same name, and the pair must be managed together. TDMS (TDM Streaming) merges both into a single .tdms file and is optimized for fast, continuous writing. New programs should always use TDMS; TDM only comes up when maintaining old data.
 
-The TDMS APIs are located in the **Programming -> File I/O -> TDM Streaming** palette:
-- **TDMS Open/Create**: Opens or creates a `.tdms` file.
-- **TDMS Write**: Writes waveforms or numeric arrays. TDMS is highly optimized for streaming raw binary data to disk at high speeds, making it ideal for high-frequency logging.
-- **TDMS Set Properties**: Allows you to attach custom metadata (e.g., `"Sensor ID"`, `"Calibration Date"`, `"Operator"`) directly to the file, group, or channel. This is impossible with raw binary files.
-- **Excel Plugin**: NI provides an Excel plugin that allows users to open and inspect TDMS files directly in Excel, combining binary performance with visual convenience.
+The TDMS API is on the Programming -> File I/O -> TDM Streaming palette, and the basic flow is the usual open/create, write, read, close. The points that matter:
 
-TDM is an older, Windows-specific predecessor that splits data into two files: a `.tdx` binary file for raw data and a `.tdm` XML file for metadata. TDMS has largely replaced TDM because it combines both elements into a single `.tdms` file, simplifying file management.
-
-#### Typical Use Cases
-1. **Industrial Monitoring**: Long-duration logging of temperature, pressure, and vibration from multiple machinery sensors, storing timestamps and machine IDs alongside the signals.
-2. **Scientific Experiments**: Logging high-frequency particle or event data while storing calibration parameters and laboratory conditions in the file properties.
-3. **Automotive Testing**: Recording real-time vehicle metrics (speed, engine temperature, torque) during road tests, allowing for easy post-test analysis.
-
+- **Model**: a file contains groups, a group contains channels. One test run might be a file, temperature and pressure two groups, each sensor a channel. When writing, you simply name the group and channel; there is no table to create in advance.
+- **Attributes**: file, group, and channel can each carry custom attributes via TDMS Set Properties — operator name, sensor serial number, units, calibration date. This is what plain binary files cannot do, and it is TDMS's real value: the data and its context are stored together, so the file still explains itself years later.
+- **Streaming writes**: TDMS is designed for high-speed streaming to disk; call TDMS Write repeatedly inside the acquisition loop to append. DAQmx can also log acquisition data directly to a TDMS file, removing the need to move the data yourself.
+- **Index file**: writing TDMS also produces a companion .tdms_index file. It is only an index — delete it and it is rebuilt on next open, just more slowly the first time. When copying or archiving, the .tdms file itself is essential; the index is optional.
+- **Defragmentation**: repeatedly appending to or rewriting the same channel fragments the file internally, inflating its size and slowing reads. TDMS Defragment rewrites it compactly; do it once before long-term archiving, not during acquisition.
+- **Reading outside LabVIEW**: TDMS is not readable only by LabVIEW. NI's DIAdem is its native analysis tool, and the Python community's nptdms library reads it. NI has also offered an Excel plug-in, but its version and platform support change often — check NI's current statement before depending on it.
 
 ### XML and JSON Files
 
-XML (eXtensible Markup Language) and JSON (JavaScript Object Notation) are text-based formats widely used for structured data exchange and configuration files. Both are human-readable and represent hierarchical relationships using tags or key-value pairs.
-
 #### XML
 
-XML represents complex data hierarchies using nested tags.
-- **Writing XML**: Use LabVIEW XML functions to construct elements, attributes, and text nodes. For example, you can write sensor readings wrapped in custom tags along with attributes like units and timestamps.
-- **Reading XML**: LabVIEW includes parsers to read XML documents and extract specific values from tags.
-- **Data Conversion**: The `Flatten to XML` function converts any LabVIEW datatype (clusters, arrays, etc.) directly into an XML string. `Unflatten from XML` restores the original datatype.
+LabVIEW provides Flatten to XML and Unflatten from XML, which convert any LabVIEW data type (clusters, arrays, and so on) to an XML string and back. Mind what these are for: they convert between LabVIEW types, and the XML structure is dictated by the LabVIEW type. They are not a general-purpose XML document generator or parser. If you must read or write someone else's XML format — an instrument's configuration file, say — you will have to build or parse the text against their schema yourself; do not expect Flatten to XML output to match it.
 
 #### JSON
 
-JSON is a lightweight, human-readable format based on key-value pairs, commonly used in web services and modern application configurations.
-- **Writing JSON**: LabVIEW allows you to build JSON objects and arrays where keys are strings and values can be strings, numbers, arrays, or nested objects.
-- **Reading JSON**: You can parse JSON strings and extract values associated with specific keys.
-- **Data Conversion**: LabVIEW 2013 and later natively supports JSON via the `Flatten to JSON` and `Unflatten from JSON` functions. These functions allow you to easily serialize and deserialize clusters and arrays for web APIs or configuration storage.
+JSON is now the most common structured text format, used for configuration files and web API payloads alike. Since 2013 LabVIEW has natively supported Flatten to JSON and Unflatten from JSON, used much like the XML pair: flatten a cluster to a JSON string, or unflatten JSON into a cluster of a specified type.
 
+Know the limits of the native functions: they are good at converting between a known cluster structure and JSON. Arbitrary JSON whose shape is not known in advance — a third-party web service response, for instance — is awkward, and the type mapping for clusters (variants, timestamps, enums especially) has its share of detail. The community widely uses JKI's JSON library (distributed via VIPM), which uses variants as its intermediate representation and handles arbitrary JSON far more flexibly. If JSON only stores your own configuration, the native functions suffice; to talk to external services, go straight to JKI JSON.
+
+Note also that from LabVIEW 2026 Q3, strings begin to support UTF-8 encoding (control data and captions first), and JSON is UTF-8 text by definition — keep encodings consistent when Chinese text moves in and out of JSON; see the encoding section below.
 
 ### Waveform Files
 
-Waveform files (`.wdt`) are binary files specifically designed to store LabVIEW Waveform datatypes. A waveform datatype contains a start time ($t0$), a sample interval ($dt$), and an array of signal values ($Y$). 
+A waveform is a LabVIEW data type that packages a start time, a sample interval, and an array of samples. A "waveform file" is not a separate file format; it is simply the practice of storing waveform data in a file — in TDMS (channels carry the timing information; this is the modern mainstream), or flattened directly with the binary file functions. The rule is simple: long-term storage, channel names and units, data others will analyze — TDMS; intermediate results only your own program reads back — plain binary is fine. Do not invent your own header format for waveform data; TDMS already did that job.
 
-- **Data Acquisition**: When capturing signals using DAQmx, you can write the acquired waveforms directly to disk using Waveform File VIs.
-- **Efficiency**: Because they use binary format, waveform files are compact and fast, making them suitable for long-term logging of high-frequency signals. However, they cannot be read in standard text editors. You must read them back into LabVIEW using the Waveform File VIs for graphing or signal processing.
+### Text Encoding: UTF-8 and the BOM
 
+Beyond line endings (covered earlier under Convert EOL), text files have an encoding problem. Historically LabVIEW strings followed the operating system's local encoding: GBK on Chinese Windows, UTF-8 on Linux and macOS. Copy a text file containing Chinese between the two and it may garble. From LabVIEW 2026 Q3, UTF-8 string encoding is being introduced (control data and captions first, with a migration tool), but labels, enums, and paths are still not covered, so exchanging text across versions and systems still needs care.
+
+The practical advice is short:
+
+- When exchanging text with external programs (Python, web services, tools in other languages), standardize on UTF-8; it is the de facto standard now.
+- Older Windows tools such as Notepad prepend a BOM (the three bytes EF BB BF) when saving UTF-8. LabVIEW does not strip it when reading, so it lands inside your first field — if the first CSV column name refuses to match, check for a BOM first.
+- Before parsing a text file someone gave you, confirm its encoding. "It looked fine when I opened it" is not a reliable test; a few garbled characters are easy to miss.
+
+### Writing Files Reliably: Atomic Writes and Versioning
+
+If the program crashes or power fails halfway through writing a file, the target is left half-written — and the previous good copy has already been overwritten. The fix is called an atomic write, and it is simple: write the new content completely to a temporary file in the same directory, close it, then use the Move function to rename it over the target. Renaming within one filesystem is atomic: either the old file is still there, or the new file is complete; there is no in-between state. Configuration and calibration files — files that must not break — should always be written this way.
+
+The other easily missed problem is format evolution: the program is upgraded, the file format changes, and old files must still load. Put a format version number in the file header (or in TDMS/JSON attributes), check it on read, and parse according to that version; when a new program reads an old file, fill new fields with defaults. The format can then evolve version by version instead of orphaning historical data at every change. If you need stronger integrity guarantees, attach a checksum and verify on read — but for most test and measurement programs, atomic writes plus a version number are enough.
 
 ## Practice Exercise
 
